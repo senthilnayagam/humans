@@ -1,0 +1,10 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const [,, query, code] = process.argv;
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 300)); });
+await page.goto('http://localhost:5173/' + query);
+await page.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
+console.log(JSON.stringify(await page.evaluate(code), null, 1));
+await browser.close();

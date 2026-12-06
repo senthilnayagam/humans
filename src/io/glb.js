@@ -1,0 +1,164 @@
+// Import a rigged GLB (Mixamo, Ready Player Me, MakeHuman/MPFB, VRM-style, UE
+// mannequin naming) and drive it with the same rig/animation/physics stack.
+// Export any character (body + skinned clothes) to GLB.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { canonicalName } from '../rig/rig.js';
+import { resolve } from '../body/params.js';
+import { buildSkeleton } from '../body/skeleton.js';
+
+export async function loadGLB(arrayBuffer, { height = null, flip = false } = {}) {
+  const gltf = await new GLTFLoader().parseAsync(arrayBuffer, '');
+  const root = gltf.scene;
+  const skinned = [];
+  root.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
+  if (!skinned.length) throw new Error('No skinned mesh in this GLB');
+  skinned.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count);
+  const main = skinned[0];
+  const skeleton = main.skeleton;
+  // node transforms may hold an animated pose: snap every skeleton to its bind pose
+  root.updateMatrixWorld(true);
+  for (const m of skinned) m.skeleton.pose();
+  root.updateMatrixWorld(true);
+
+  // normalise: feet on ground, centred, facing +Z, metres
+  const container = new THREE.Group(); container.name = 'GLBBody';
+  container.add(root);
+  if (flip) root.rotation.y = Math.PI;
+  root.updateMatrixWorld(true);
+  let box = new THREE.Box3();
+  for (const m of skinned) { m.computeBoundingBox?.(); box.union(new THREE.Box3().setFromObject(m, true)); }
+  let size = box.getSize(new THREE.Vector3());
+  let s = 1;
+  if (height) s = height / size.y; else if (size.y > 10) s = 0.01; // centimetres
+  root.scale.multiplyScalar(s);
+  root.updateMatrixWorld(true);
+  box = new THREE.Box3(); for (const m of skinned) box.union(new THREE.Box3().setFromObject(m, true));
+  const c = box.getCenter(new THREE.Vector3());
+  root.position.x -= c.x; root.position.z -= c.z; root.position.y -= box.min.y;
+  root.updateMatrixWorld(true);
+  size = box.getSize(new THREE.Vector3());
+  for (const m of skinned) { m.frustumCulled = false; m.castShadow = m.receiveShadow = true; }
+
+  const H = size.y;
+  const P = resolve({ age: 30, sex: 0.5, height: H, fat: 0.4, muscle: 0.4, breast: 0.3, hips: 0.5, shoulders: 0.5, belly: 0.3 });
+  const body = { mesh: container, skeleton, bones: skeleton.bones, main, extras: skinned.slice(1), isGLB: true };
+  return { body, P, H };
+}
+
+// After the Character exists: alignment to the canonical A-pose, a body source
+// for garments/cloth in character space, and estimated colliders.
+export function setupImported(ch) {
+  const rig = ch.rig, P = ch.P;
+  // canonical reference directions from a procedural skeleton of the same height
+  const ref = buildSkeleton(resolve({ age: 30, sex: 0.5, height: P.H, fat: 0.4, muscle: 0.4, breast: 0, hips: 0.5, shoulders: 0.5, belly: 0.3 }));
+  const refDir = (a, b) => new THREE.Vector3(...ref.byName[b].pos).sub(new THREE.Vector3(...ref.byName[a].pos)).normalize();
+  const setAlign = (bone, a, b) => {
+    if (!rig.has(a) || !rig.has(b)) return;
+    const restDir = rig.restOf(b).clone().sub(rig.restOf(a)).normalize();
+    // relative to the parent's alignment
+    const parentAlign = rig.align.get(rig.bone(bone).parent) || new THREE.Quaternion();
+    const inherited = restDir.clone().applyQuaternion(parentAlign);
+    const q = new THREE.Quaternion().setFromUnitVectors(inherited, refDir(a, b));
+    rig.align.set(rig.bone(bone), q.multiply(parentAlign));
+  };
+  // propagate: every bone inherits its parent's alignment unless set explicitly
+  const explicit = [];
+  for (const S of ['Left', 'Right']) explicit.push([S + 'Arm', S + 'Arm', S + 'ForeArm'], [S + 'ForeArm', S + 'ForeArm', S + 'Hand'], [S + 'UpLeg', S + 'UpLeg', S + 'Leg'], [S + 'Leg', S + 'Leg', S + 'Foot']);
+  const exMap = new Map(explicit.map((e) => [e[0], e]));
+  for (const b of rig.bones) {
+    const name = rig.names.get(b);
+    const parent = b.parent && b.parent.isBone ? b.parent : null;
+    rig.align.set(b, parent ? rig.align.get(parent).clone() : new THREE.Quaternion());
+    if (name && exMap.has(name)) { const [bn, a, c] = exMap.get(name); setAlign(bn, a, c); }
+  }
+  ch.loco._cache();
+
+  // body source in character space (welded) for garments + cloth pins
+  const main = ch.body.main;
+  ch.group.updateMatrixWorld(true);
+  const toChar = new THREE.Matrix4().copy(ch.group.matrixWorld).invert().multiply(main.matrixWorld);
+  // geometry is bind-space; at rest bind == current, so char = toChar * v
+  const g0 = main.geometry;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', g0.attributes.position.clone());
+  g.setAttribute('skinIndex', g0.attributes.skinIndex.clone());
+  g.setAttribute('skinWeight', g0.attributes.skinWeight.clone());
+  if (g0.index) g.setIndex(g0.index.clone());
+  const w = mergeVertices(g, 1e-5);
+  w.applyMatrix4(toChar);
+  w.computeVertexNormals();
+  const bindWorld = main.bindMatrix.clone();
+  ch.bodySource = {
+    pos: w.attributes.position.array, nor: w.attributes.normal.array,
+    si: w.attributes.skinIndex.array, sw: w.attributes.skinWeight.array, index: w.index.array, nV: w.attributes.position.count,
+    // char -> geometry (bind) space for garment vertices
+    charToGeo: new THREE.Matrix4().copy(toChar).invert(),
+    // char -> "bind world" for CPU skinning (boneMatrix * boneInverse * bindMatrix * v)
+    charToBindWorld: bindWorld.clone().multiply(new THREE.Matrix4().copy(toChar).invert()),
+    glb: true,
+  };
+  // the garment code binds with the body mesh's bindMatrix
+  ch.body.mesh.geometry = null;
+  ch.body.bindMesh = main;
+
+  // colliders: per bone segment, radius = median distance of dominant vertices
+  const src = ch.bodySource;
+  const boneIdx = new Map(ch.body.skeleton.bones.map((b, i) => [b, i]));
+  const segs = [
+    ['Hips', 'LeftUpLeg', 'RightUpLeg'], ['Spine', 'Spine', 'Spine1'], ['Spine2', 'Spine2', 'Neck'], ['Neck', 'Neck', 'Head'], ['Head', 'Head', 'HeadTop_End'],
+    ...['Left', 'Right'].flatMap((S) => [[S + 'Arm', S + 'Arm', S + 'ForeArm'], [S + 'ForeArm', S + 'ForeArm', S + 'Hand'], [S + 'UpLeg', S + 'UpLeg', S + 'Leg'], [S + 'Leg', S + 'Leg', S + 'Foot'], [S + 'Foot', S + 'Foot', S + 'ToeBase']]),
+  ];
+  const cols = [];
+  const p = new THREE.Vector3(), ab = new THREE.Vector3();
+  for (const [bone, ja, jb] of segs) {
+    if (!rig.has(bone) || !rig.has(ja) || !rig.has(jb)) continue;
+    const bi = boneIdx.get(rig.bone(bone));
+    const A = rig.restOf(ja).clone(), B = rig.restOf(jb).clone();
+    if (bone === 'Head' && !rig.has('HeadTop_End')) B.copy(A).add(new THREE.Vector3(0, 0.2 * P.H / 1.7, 0));
+    const ds = [];
+    for (let i = 0; i < src.nV; i++) {
+      if (src.si[i * 4] !== bi || src.sw[i * 4] < 0.5) continue;
+      p.fromArray(src.pos, i * 3);
+      ab.copy(B).sub(A); const t = Math.max(0, Math.min(1, p.clone().sub(A).dot(ab) / ab.lengthSq()));
+      ds.push(p.distanceTo(A.clone().addScaledVector(ab, t)));
+    }
+    ds.sort((a, b) => a - b);
+    const r = ds.length ? ds[Math.floor(ds.length * 0.5)] : 0.04 * P.H;
+    if (bone === 'Hips') { A.y += 0.02 * P.H; B.y += 0.02 * P.H; }
+    cols.push({ bone, a: A.toArray(), b: B.toArray(), r: Math.max(0.015, r * 0.95) });
+  }
+  ch.colliderDefs = cols.map((c) => ({ ...c, boneObj: rig.bone(c.bone), a: new THREE.Vector3(...c.a), b: new THREE.Vector3(...c.b) }));
+  ch.colliders = ch.colliderDefs.map((c) => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: c.r, bone: c.bone }));
+  const neck = cols.find((c) => c.bone === 'Neck'); P.neckR = Math.min(0.036 * P.H, Math.max(0.026 * P.H, neck ? neck.r : 0.03 * P.H)); if (neck) neck.r = P.neckR;
+  const head = rig.has('HeadTop_End') ? rig.restOf('HeadTop_End').y - rig.restOf('Neck').y : P.headH;
+  P.headH = head * 0.92;
+  ch.update(0);
+}
+
+export async function exportGLB(ch) {
+  const ex = new GLTFExporter();
+  // temporarily detach world-space cloth (not skinned) — it is simulated, not exportable as skin
+  // export the full body (not the copy with faces hidden under clothes)
+  const g = ch.body.mesh.geometry, culled = g && ch._fullIndex ? g.index : null;
+  if (culled) g.setIndex(new THREE.BufferAttribute(ch._fullIndex, 1));
+  const clothMeshes = ch.cloths.map((c) => c.mesh);
+  let res;
+  // export in the rest (bind) pose so other tools see a clean A-pose
+  const ident = new Map(); for (const bn of ch.rig.bones) ident.set(bn, new THREE.Quaternion());
+  const savedAlign = new Map(ch.rig.align); for (const bn of ch.rig.bones) ch.rig.align.set(bn, new THREE.Quaternion());
+  const pos = ch.group.position.clone(), rot = ch.group.rotation.y;
+  ch.group.position.set(0, 0, 0); ch.group.rotation.y = 0;
+  ch.rig.apply(ident, new THREE.Vector3());
+  ch.group.updateMatrixWorld(true);
+  try { res = await ex.parseAsync(ch.group, { binary: true, onlyVisible: true }); }
+  finally {
+    if (culled) g.setIndex(culled);
+    for (const [bn, q] of savedAlign) ch.rig.align.set(bn, q);
+    ch.group.position.copy(pos); ch.group.rotation.y = rot; ch.update(0);
+  }
+  void clothMeshes;
+  return new Blob([res], { type: 'model/gltf-binary' });
+}

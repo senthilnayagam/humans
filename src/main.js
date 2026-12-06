@@ -1,0 +1,272 @@
+import * as THREE from 'three';
+import GUI from 'lil-gui';
+import { createScene } from './scene.js';
+import { buildBody } from './body/bodyClient.js';
+import { PRESETS, defaultHeight } from './body/params.js';
+import { makeProceduralBody } from './character/makeBody.js';
+import { Character } from './character/character.js';
+import { PhysicsWorld } from './physics/world.js';
+import { OUTFITS, TOPS, BOTTOMS, SHOES, HAIR } from './clothes/outfits.js';
+import { loadGLB, setupImported, exportGLB } from './io/glb.js';
+
+const q = new URLSearchParams(location.search);
+const { renderer, scene, camera, controls, sun } = createScene(document.getElementById('app'));
+const statusEl = document.getElementById('status');
+const helpEl = document.getElementById('help');
+helpEl.innerHTML = '<b>Click</b> throw a ball &nbsp; <b>Shift+click</b> select character &nbsp; <b>R</b> ragdoll selected &nbsp; <b>G</b> get up &nbsp; drag a <b>.glb</b> onto the page to import';
+const setStatus = (t) => (statusEl.textContent = t);
+
+const pw = new PhysicsWorld(scene);
+// obstacles around the stroll area
+pw.addBox([3.4, 0.3, -1.2], [0.6, 0.6, 0.6], { rotY: 0.4 });
+pw.addBox([3.4, 0.9, -1.2], [0.5, 0.6, 0.5], { rotY: 0.1, color: '#9a8668' });
+pw.addBox([-3.6, 0.25, 1.0], [1.2, 0.5, 0.8], { rotY: -0.3, color: '#7c8a96' });
+for (let i = 0; i < 4; i++) pw.addBox([-0.8 + i * 0.0, 0.09 + i * 0.18, -4.0 - i * 0.32], [2.4, 0.18 + i * 0.36, 0.32], { color: '#a49b8c', name: 'Step' });
+pw.addBox([4.2, 0.35, 2.8], [1.6, 0.12, 2.4], { rotX: -0.38, color: '#8f8270', name: 'Ramp' });
+
+const chars = [];
+let selected = null;
+const VOX = { fine: 0.0045, normal: 0.0055, fast: 0.0075 };
+const settings = { quality: q.get('q') || 'normal', layout: q.get('layout') || 'stroll', wind: 1.5, springs: 1, slowmo: false, colliders: false, skeleton: false, ballSpeed: 14 };
+
+function onHit(ch, ball, bone) {
+  const v = ball.velocity;
+  ch.goRagdoll(new THREE.Vector3(v.x, v.y, v.z).multiplyScalar(ball.mass * 0.9), bone);
+  setTimeout(() => ch.recover(), 3500 + Math.random() * 1500);
+}
+
+async function spawn(preset, user = {}, outfit = null, slot = chars.length) {
+  const u = { ...PRESETS[preset], ...user, preset };
+  setStatus('building ' + preset + '…');
+  const t0 = performance.now();
+  const data = await buildBody(u, VOX[settings.quality]);
+  const body = makeProceduralBody(data, u);
+  const ch = new Character({ body, P: data.P, colliders: data.colliders, user: u, seed: slot + 1 });
+  ch.onHit = onHit;
+  ch.landmarks = null;
+  ch.dressUp(outfit || { ...OUTFITS[preset] });
+  ch.attach(scene, pw);
+  ch.stats = { tris: data.index.length / 3, ms: Math.round(performance.now() - t0) };
+  setStatus(`${preset}: ${ch.stats.tris.toLocaleString()} tris, built in ${ch.stats.ms} ms`);
+  return ch;
+}
+
+function layoutChar(ch, i, n) {
+  if (settings.layout === 'lineup') {
+    ch.path = { type: 'still' }; ch.placeAt((i - (n - 1) / 2) * 0.95, 0, 0, 0); ch.setState(ch.state || 'idle');
+  } else {
+    const radius = 1.3 + i * 0.62;
+    const a = i * 1.7;
+    ch.path = { type: 'circle', center: new THREE.Vector3(0, 0, 0), radius, dir: i % 2 ? -1 : 1 };
+    ch.placeAt(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+    ch.heading = Math.atan2(-Math.sin(a) * ch.path.dir, Math.cos(a) * ch.path.dir);
+    ch.setState(['walk', 'walk', 'jog', 'walk', 'run'][i % 5]);
+  }
+  ch.springs.reset();
+  for (const c of ch.cloths) c.reset();
+}
+
+function relayout() { chars.forEach((c, i) => layoutChar(c, i, chars.length)); }
+
+// ---------------------------------------------------------------- GUI
+const gui = new GUI({ title: 'Human' });
+const edit = {
+  preset: 'male', age: 30, sex: 1, height: 1.72, autoHeight: false, fat: 0.35, muscle: 0.5, breast: 0, hips: 0.5, shoulders: 0.5, belly: 0.3, skin: 0.5, hair: 'short', hairColor: '#1b1410',
+  top: 'tee', topColor: '#2f5d8a', stripe: false, stripeColor: '#f2f0ea', bottom: 'jeans', bottomColor: '#2b3f66', skirtLength: 0.55, shoes: 'sneakers', shoeColor: '#e8e4dc',
+  state: 'walk',
+};
+const fBody = gui.addFolder('Selected character — body');
+const fOut = gui.addFolder('Selected character — outfit');
+const fAct = gui.addFolder('Selected character — action');
+const fWorld = gui.addFolder('World');
+
+fBody.add(edit, 'preset', Object.keys(PRESETS)).onChange((p) => { Object.assign(edit, PRESETS[p], OUTFITS[p]); gui.controllersRecursive().forEach((c) => c.updateDisplay()); });
+fBody.add(edit, 'age', 3, 70, 1).onChange(() => { if (edit.autoHeight) { edit.height = +defaultHeight(edit.age, edit.sex).toFixed(2); hC.updateDisplay(); } });
+fBody.add(edit, 'sex', 0, 1, 0.01).name('sex (0 F – 1 M)');
+const hC = fBody.add(edit, 'height', 0.85, 2.05, 0.01);
+fBody.add(edit, 'autoHeight').name('height from age');
+fBody.add(edit, 'fat', 0, 1, 0.01); fBody.add(edit, 'muscle', 0, 1, 0.01);
+fBody.add(edit, 'breast', 0, 1, 0.01); fBody.add(edit, 'hips', 0, 1, 0.01); fBody.add(edit, 'shoulders', 0, 1, 0.01); fBody.add(edit, 'belly', 0, 1, 0.01);
+fBody.add(edit, 'skin', 0, 1, 0.01).name('skin tone');
+fBody.add(edit, 'hair', HAIR); fBody.addColor(edit, 'hairColor');
+fBody.add({ rebuild: () => rebuildSelected() }, 'rebuild').name('⟳ Rebuild selected');
+fBody.add({ add: () => addFromEditor() }, 'add').name('＋ Add as new character');
+
+fOut.add(edit, 'top', Object.keys(TOPS)); fOut.addColor(edit, 'topColor'); fOut.add(edit, 'stripe'); fOut.addColor(edit, 'stripeColor');
+fOut.add(edit, 'bottom', Object.keys(BOTTOMS)); fOut.addColor(edit, 'bottomColor'); fOut.add(edit, 'skirtLength', 0.2, 0.95, 0.01).name('skirt/dress length');
+fOut.add(edit, 'shoes', Object.keys(SHOES)); fOut.addColor(edit, 'shoeColor');
+fOut.add({ apply: () => redressSelected() }, 'apply').name('✓ Apply outfit (fast)');
+
+fAct.add(edit, 'state', ['idle', 'walk', 'jog', 'run', 'wave']).onChange((s) => { if (!selected) return; selected.loco.gesture = s === 'wave' ? 'wave' : null; selected.setState(s === 'wave' ? 'idle' : s); if (s === 'idle' || s === 'wave') selected.path = { type: 'still' }; else if (selected.path.type === 'still' && settings.layout === 'stroll') layoutChar(selected, chars.indexOf(selected), chars.length); });
+fAct.add({ rag: () => selected?.goRagdoll(new THREE.Vector3(0, 30, -60).applyAxisAngle(new THREE.Vector3(0, 1, 0), selected.heading)) }, 'rag').name('Ragdoll (R)');
+fAct.add({ up: () => selected?.recover() }, 'up').name('Get up (G)');
+fAct.add({ ex: () => exportSelected() }, 'ex').name('⬇ Export GLB');
+fAct.add({ del: () => removeSelected() }, 'del').name('✕ Remove');
+
+fWorld.add(settings, 'layout', ['stroll', 'lineup']).onChange(relayout);
+fWorld.add(settings, 'quality', Object.keys(VOX)).name('mesh quality (new builds)');
+fWorld.add(settings, 'wind', 0, 8, 0.1).onChange((v) => pw.clothWorld.wind.set(v, 0, v * 0.35));
+fWorld.add(settings, 'springs', 0, 2, 0.05).name('jiggle').onChange((v) => chars.forEach((c) => (c.springs.strength = v)));
+fWorld.add(settings, 'ballSpeed', 4, 30, 1).name('ball speed');
+fWorld.add(settings, 'slowmo').name('slow motion');
+fWorld.add(settings, 'colliders').name('show colliders');
+fWorld.add(settings, 'skeleton').name('show skeleton').onChange(updateHelpers);
+fWorld.add({ imp: () => fileInput.click() }, 'imp').name('⬆ Import rigged GLB');
+fWorld.add({ clr: () => [...pw.balls].forEach((b) => pw.removeBall(b)) }, 'clr').name('clear balls');
+fAct.open(); fBody.close(); fOut.close();
+
+function userFromEdit() {
+  const { age, sex, height, fat, muscle, breast, hips, shoulders, belly, skin, hair, hairColor } = edit;
+  return { age, sex, height, fat, muscle, breast, hips, shoulders, belly, skin, hair, hairColor, seed: Math.random() * 1e6 | 0 };
+}
+function outfitFromEdit() {
+  const { top, topColor, stripe, stripeColor, bottom, bottomColor, skirtLength, shoes, shoeColor } = edit;
+  return { top, topColor, stripe, stripeColor, bottom, bottomColor, skirtLength, shoes, shoeColor };
+}
+function select(ch) {
+  selected = ch;
+  if (!ch) return;
+  if (!ch.source || ch.source === 'procedural') Object.assign(edit, ch.user);
+  Object.assign(edit, ch.outfit || {});
+  edit.state = ch.loco.gesture === 'wave' ? 'wave' : (ch.state || 'idle');
+  gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  setStatus(`selected: ${ch.user.preset || 'imported'}${ch.stats ? ` — ${ch.stats.tris.toLocaleString()} tris` : ''}`);
+}
+async function rebuildSelected() {
+  if (!selected || selected.source === 'glb') return;
+  const i = chars.indexOf(selected);
+  const old = selected;
+  const ch = await spawn(edit.preset, userFromEdit(), outfitFromEdit(), i);
+  ch.state = old.state; ch.springs.strength = settings.springs;
+  chars[i] = ch;
+  ch.group.position.copy(old.group.position); ch.heading = old.heading; ch.path = old.path; ch.setState(old.state || 'idle');
+  for (const c of ch.cloths) c.reset();
+  old.dispose();
+  select(ch); updateHelpers();
+}
+async function addFromEditor() {
+  const ch = await spawn(edit.preset, userFromEdit(), outfitFromEdit(), chars.length);
+  chars.push(ch); relayout(); select(ch); updateHelpers();
+}
+function redressSelected() {
+  if (!selected) return;
+  selected.user.hair = edit.hair; selected.user.hairColor = edit.hairColor;
+  selected.dressUp(outfitFromEdit());
+  for (const c of selected.cloths) c.reset();
+}
+function removeSelected() {
+  if (!selected) return;
+  chars.splice(chars.indexOf(selected), 1); selected.dispose(); select(chars[0] || null); updateHelpers();
+}
+async function exportSelected() {
+  if (!selected) return;
+  setStatus('exporting…');
+  const blob = await exportGLB(selected);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `human_${selected.user.preset || 'imported'}.glb`; a.click();
+  setStatus('exported GLB (body + skinned clothes; simulated cloth/hair is not included)');
+}
+
+// ---------------------------------------------------------------- GLB import
+const fileInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.glb,.gltf,.vrm' });
+fileInput.onchange = () => fileInput.files[0] && importFile(fileInput.files[0]);
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) importFile(f); });
+async function importFile(file) {
+  try {
+    setStatus('importing ' + file.name + '…');
+    const { body, P } = await loadGLB(await file.arrayBuffer(), {});
+    const ch = new Character({ body, P, colliders: [], user: { preset: file.name, hair: 'none' }, seed: chars.length + 1, source: 'glb' });
+    setupImported(ch);
+    ch.onHit = onHit;
+    ch.dressUp({ top: 'none', bottom: 'none', shoes: 'barefoot' });
+    ch.attach(scene, pw);
+    chars.push(ch); relayout(); select(ch); updateHelpers();
+    setStatus(`imported ${file.name}: ${Object.keys(ch.rig.map).length} bones mapped`);
+  } catch (err) { console.error(err); setStatus('import failed: ' + err.message); }
+}
+
+// ---------------------------------------------------------------- input
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  if (e.shiftKey) {
+    // pick the character whose colliders are closest to the ray
+    let best = null, bd = 0.25;
+    for (const ch of chars) for (const c of ch.colliders) {
+      const d = ray.ray.distanceSqToSegment(c.a, c.b);
+      if (Math.sqrt(d) - c.r < bd) { bd = Math.sqrt(d) - c.r; best = ch; }
+    }
+    if (best) select(best);
+    return;
+  }
+  const from = camera.position.clone().addScaledVector(ray.ray.direction, 0.5);
+  pw.throwBall(from, ray.ray.direction, settings.ballSpeed);
+});
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'r' && selected) fAct.controllers[1].object.rag();
+  if (e.key === 'g' && selected) selected.recover();
+});
+
+// ---------------------------------------------------------------- debug helpers
+const helpers = new THREE.Group(); scene.add(helpers);
+function updateHelpers() {
+  helpers.clear();
+  if (settings.skeleton) for (const ch of chars) helpers.add(new THREE.SkeletonHelper(ch.body.mesh));
+}
+const capMat = new THREE.MeshBasicMaterial({ color: 0xff5533, wireframe: true, transparent: true, opacity: 0.35 });
+const capMeshes = [];
+function drawColliders() {
+  let k = 0;
+  if (settings.colliders) for (const ch of chars) for (const c of ch.colliders) {
+    let m = capMeshes[k];
+    if (!m) { m = new THREE.Mesh(new THREE.CapsuleGeometry(1, 1, 4, 8), capMat); capMeshes.push(m); scene.add(m); }
+    const L = c.a.distanceTo(c.b);
+    m.visible = true;
+    m.position.copy(c.a).add(c.b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.b.clone().sub(c.a).normalize());
+    m.scale.set(c.r, (L + 2 * c.r) / 3 / 1, c.r);
+    m.geometry.dispose(); m.geometry = new THREE.CapsuleGeometry(1, Math.max(0.001, L / c.r), 3, 8);
+    m.scale.set(c.r, c.r, c.r);
+    k++;
+  }
+  for (; k < capMeshes.length; k++) capMeshes[k].visible = false;
+}
+
+// ---------------------------------------------------------------- startup
+pw.onStep.push((h) => { for (const ch of chars) ch.stepPhysics(h, pw.clothWorld); });
+(async () => {
+  const names = (q.get('who') || 'male,female,boy,girl').split(',');
+  const built = await Promise.all(names.map((n, i) => spawn(n, {}, null, i)));
+  chars.push(...built);
+  relayout();
+  // let cloth settle before showing
+  for (let i = 0; i < 90; i++) { for (const ch of chars) ch.update(1 / 60); pw.step(1 / 60); }
+  select(chars[0]);
+  camera.position.set(0, 2.4, 8.5); controls.target.set(0, 0.9, 0);
+  if (q.get('cam') === 'close') { camera.position.set(1.6, 1.5, 3.4); controls.target.set(0, 1.0, 0); }
+  setStatus(`${chars.length} characters — ${chars.reduce((a, c) => a + c.stats.tris, 0).toLocaleString()} body tris`);
+  window.__ready = true;
+})();
+window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, select: (i) => select(chars[i]) };
+window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); pw.step(1 / 60); } };
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  let dt = Math.min(0.05, clock.getDelta());
+  if (settings.slowmo) dt *= 0.25;
+  if (q.get('freeze') === null) {
+    for (const ch of chars) ch.update(dt);
+    pw.step(dt);
+  }
+  drawColliders();
+  controls.update();
+  renderer.render(scene, camera);
+});
+window.THREE = THREE;
+window.__cam = (x, y, z, tx, ty, tz) => { camera.position.set(x, y, z); controls.target.set(tx, ty, tz); controls.update(); };
+window.__rag = (i) => { const c = chars[i]; c.goRagdoll(new THREE.Vector3(0, 20, -50).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.heading)); };

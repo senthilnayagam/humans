@@ -1,0 +1,50 @@
+// Outfit presets and assembly (skinned garments + simulated cloth + hair).
+import { makeGarment, hideCovered } from './garments.js';
+import { makeSkirt, makeLongHair, makePonytail } from '../physics/cloth.js';
+
+export const TOPS = { none: null, tee: 'tee', 'long sleeve': 'longsleeve', tank: 'tank', sweatshirt: 'hoodie', 'crop top': 'crop' };
+export const BOTTOMS = { none: null, jeans: 'jeans', chinos: 'trousers', shorts: 'shorts', leggings: 'leggings', skirt: 'skirt', dress: 'dress' };
+export const SHOES = { barefoot: null, sneakers: 'sneakers', 'high-tops': 'hightops' };
+export const HAIR = ['none', 'buzz', 'short', 'ponytail', 'long'];
+
+export const OUTFITS = {
+  male: { top: 'tee', topColor: '#2f5d8a', bottom: 'jeans', bottomColor: '#2b3f66', shoes: 'sneakers', shoeColor: '#e8e4dc', stripe: false },
+  female: { top: 'tank', topColor: '#d9c9b0', bottom: 'skirt', bottomColor: '#8c2f3f', shoes: 'sneakers', shoeColor: '#f2efe9', stripe: false, skirtLength: 0.55 },
+  boy: { top: 'tee', topColor: '#d24b32', bottom: 'shorts', bottomColor: '#3c4a3a', shoes: 'sneakers', shoeColor: '#2d6fd0', stripe: true, stripeColor: '#f4f1ea' },
+  girl: { top: 'none', topColor: '#e2a33c', bottom: 'dress', bottomColor: '#e0a039', shoes: 'sneakers', shoeColor: '#f6f2ec', stripe: false, skirtLength: 0.5 },
+};
+
+export function applyOutfit(ch, outfit, user) {
+  // remove old
+  for (const g of ch.garments) { ch.body.mesh.remove(g); g.geometry.dispose(); }
+  for (const c of ch.cloths) { c.mesh.parent?.remove(c.mesh); c.mesh.geometry.dispose(); }
+  ch.garments = []; ch.cloths = [];
+  const add = (type, opts) => { const g = makeGarment(ch, type, opts); if (g) { ch.body.mesh.add(g); ch.garments.push(g); } return g; };
+  const o = outfit;
+  const fem = ch.P.female > 0.5 && ch.P.mature > 0.5;
+  // underwear for modesty when top/bottom are absent
+  const topT = TOPS[o.top], botT = BOTTOMS[o.bottom];
+  if (!botT || botT === 'skirt' || botT === 'dress') add('briefs', { color: '#ece6dc' });
+  if (!topT && botT !== 'dress' && fem) add('bra', { color: '#ece6dc' });
+  if (topT) add(topT, { color: o.topColor, stripe: o.stripe ? { color: o.stripeColor || '#f2f0ea', freq: 18 } : null });
+  if (botT === 'skirt') {
+    add('waistband', { color: o.bottomColor });
+    ch.cloths.push(makeSkirt(ch, { length: o.skirtLength ?? 0.55, color: o.bottomColor, flare: 0.32 }));
+  } else if (botT === 'dress') {
+    add('dresstop', { color: o.bottomColor, sleeve: topT ? -0.2 : 0.28 });
+    ch.cloths.push(makeSkirt(ch, { length: o.skirtLength ?? 0.5, color: o.bottomColor, flare: 0.42, waist: ch.landmarks.hipsY + 0.07 * ch.P.H }));
+  } else if (botT) add(botT, { color: o.bottomColor, fade: botT === 'jeans' ? 0.35 : 0 });
+  const shoeT = SHOES[o.shoes];
+  if (shoeT) { add('socks', { color: '#f1efe9' }); add(shoeT, { color: o.shoeColor }); }
+  // hair
+  const hc = user.hairColor || '#151010';
+  const hs = user.hair || 'short';
+  if (hs === 'buzz') add('hairCrop', { color: hc });
+  if (hs === 'short') add('hairShort', { color: hc });
+  if (hs === 'ponytail' || hs === 'long') {
+    add('hairCap', { color: hc });
+    ch.cloths.push(hs === 'long' ? makeLongHair(ch, { color: hc, length: ch.P.grow < 0.6 ? 0.22 : 0.3 }) : makePonytail(ch, { color: hc }));
+  }
+  hideCovered(ch);
+  ch.outfit = { ...o };
+}
