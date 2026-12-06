@@ -1,5 +1,9 @@
 # Human — procedural rigged bodies for three.js
 
+**Live demo:** https://senthilnayagam.github.io/humans/
+
+![screenshot](screenshot.png)
+
 Male, female and kids, built in code with no model files. Each one is skinned to a
 Mixamo-named skeleton and wears Western casual clothes, with cloth, ragdoll,
 jiggle and world physics. Imported rigged GLBs run through the same rig,
