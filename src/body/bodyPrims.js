@@ -78,7 +78,7 @@ export function buildPrims(skel) {
   // lips
   push(ell([0, cy + 0.205 * h, 0.405 * h], [0.092 * h, 0.026 * h, 0.04 * h], null, 'Head', 0.02 * h));
   push(ell([0, cy + 0.165 * h, 0.398 * h], [0.082 * h, 0.03 * h, 0.04 * h], null, 'Head', 0.02 * h));
-  push(ell([0, cy + 0.186 * h, 0.44 * h], [0.088 * h, 0.0045 * h, 0.05 * h], null, 'Head', 0.006 * h, OP_SUB)); // mouth line
+  push(ell([0, cy + 0.186 * h, 0.445 * h], [0.08 * h, 0.009 * h, 0.04 * h], null, 'Head', 0.012 * h, OP_SUB)); // mouth line (kept wider than a voxel)
   // eye sockets, then lids
   const eyeR = 0.052 * h;
   for (const s of [1, -1]) {
