@@ -151,6 +151,8 @@ export class Character {
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     if (this.ragdoll?.active) this.ragdoll.deactivate();
     this.proxies?.dispose();
     for (const c of this.cloths) { c.mesh.parent?.remove(c.mesh); c.mesh.geometry.dispose(); }
