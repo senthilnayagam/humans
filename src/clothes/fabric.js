@@ -71,7 +71,7 @@ export function makeFabricMaterial(opts) {
     uStripe: { value: new THREE.Color(opts.stripe?.color || '#ffffff') }, uStripeF: { value: opts.stripe?.freq ?? 0 },
     uFade: { value: opts.fade ?? 0 }, uUV: { value: opts.uvMode ? 1 : 0 },
   };
-  m.userData.uniforms = U;
+  // uniforms live in the onBeforeCompile closure (not userData, which GLTFExporter writes as extras)
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader

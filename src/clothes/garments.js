@@ -34,7 +34,7 @@ export function landmarks(rig, P) {
     L.arm[S] = [J(S + 'Arm'), J(S + 'ForeArm'), J(S + 'Hand'), tip];
     L.upperArm = J(S + 'Arm').distanceTo(J(S + 'ForeArm'));
     L.foreArm = J(S + 'ForeArm').distanceTo(J(S + 'Hand'));
-    const toe = rig.has(S + 'Toe_End') ? J(S + 'Toe_End') : J(S + 'ToeBase');
+    const toe = J(S + 'Toe_End'); // real bone or virtual fallback
     L.leg[S] = [J(S + 'UpLeg'), J(S + 'Leg'), J(S + 'Foot'), toe];
     L.thigh = J(S + 'UpLeg').distanceTo(J(S + 'Leg'));
     L.shin = J(S + 'Leg').distanceTo(J(S + 'Foot'));
@@ -43,7 +43,7 @@ export function landmarks(rig, P) {
   L.hipY = J('LeftUpLeg').y; L.hipsY = J('Hips').y;
   L.ankleY = J('LeftFoot').y;
   L.shoulderY = J('LeftArm').y;
-  L.top = rig.has('HeadTop_End') ? J('HeadTop_End').y : L.head.y + 0.6 * P.headH;
+  L.top = J('HeadTop_End').y;
   L.headH = P.headH;
   L.chinY = L.top - P.headH;
   return L;
@@ -281,6 +281,10 @@ export function buildGarmentGeometry(src, regionFn, spec, H) {
   return { geo, val };
 }
 
+// Per-vertex region values of each garment over the body (for hiding covered
+// body faces). Runtime data only.
+export const coverage = new WeakMap();
+
 // Build a garment SkinnedMesh bound to the character's skeleton.
 export function makeGarment(character, type, opts = {}) {
   const spec = GARMENTS[type];
@@ -299,7 +303,8 @@ export function makeGarment(character, type, opts = {}) {
   mesh.name = 'Garment_' + type;
   mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
   mesh.bind(character.body.skeleton, (character.body.bindMesh || character.body.mesh).bindMatrix);
-  mesh.userData = { type, layer: spec.layer, val: built.val, opaque: !spec.hair || type !== 'hairCrop' };
+  mesh.userData = { type, layer: spec.layer };
+  coverage.set(mesh, built.val); // runtime-only; kept out of userData so it never reaches GLB extras
   return mesh;
 }
 
@@ -315,8 +320,8 @@ export function hideCovered(character, margin) {
   const m = margin ?? 0.012 * H;
   const covered = new Uint8Array(nV);
   for (const gm of character.garments) {
-    if (!gm.userData.val || gm.userData.type.startsWith('hair')) continue;
-    const val = gm.userData.val;
+    const val = coverage.get(gm);
+    if (!val || gm.userData.type.startsWith('hair')) continue;
     for (let i = 0; i < nV; i++) if (val[i] < -m) covered[i] = 1;
   }
   const keep = [];
