@@ -49,7 +49,7 @@ export function makeSkinMaterial(P, tone, opts = {}) {
     uFlush: { value: new THREE.Color(0.75, 0.25, 0.2) },
     uScale: { value: 1 / P.H * 1.7 },
   };
-  m.userData.uniforms = U;
+  // uniforms live in the onBeforeCompile closure (not userData, which GLTFExporter writes as extras)
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
