@@ -30,7 +30,7 @@ three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layo
 | Proportions | `src/body/params.js` | Model of age and sex (heads-tall curve, limb ratios, girths). Indian skin-tone ramp. |
 | Skeleton | `src/body/skeleton.js` | Mixamo bone names in an A-pose with identity rest rotations. Adds spring bones for breasts, belly and glutes. |
 | Body surface | `src/body/bodyPrims.js`, `sdf.js` | About 150 SDF primitives (ellipsoids and round cones), each owned by a bone. They blend with a symmetric log-sum-exp smooth union, which is order-independent. |
-| Mesher | `src/body/mesher.js` | Sparse 8³-block surface nets with dilation and Newton projection, so the result is watertight. Skin weights come from a softmax over primitive distances, diffused over the mesh. Runs in a worker pool. |
+| Mesher | `src/body/mesher.js` | Sparse 8³-block *manifold* surface nets (one vertex per surface patch per cell, with face ambiguities resolved by the asymptotic decider), shared block-face samples, dilation and Newton projection. The body is a closed 2-manifold: no open edges, and no edge shared by more than two faces. `node tools/topo-fuzz.mjs` checks random bodies. Skin weights come from a softmax over primitive distances, diffused over the mesh. Runs in a worker pool. |
 | Rig | `src/rig/rig.js` | Poses are rest-relative rotations in character space, so they drive both the procedural rig and arbitrary GLB rigs. Handles Mixamo, UE/MPFB game-engine, MakeHuman and VRM names. |
 | Animation | `src/anim/locomotion.js` | Procedural idle, walk and run with heel-strike/toe-off foot roll, plus two-bone leg IK so the feet stay planted. |
 | Garments | `src/clothes/garments.js` | A region field clips the body mesh along a clean hem. The shell is offset, relaxed so it bridges hollows, given a hem rim, and skinned with the body weights. Covered body faces are hidden. |
@@ -39,7 +39,7 @@ three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layo
 | Ragdoll | `src/physics/ragdoll.js` | cannon-es sphere-chain capsules. Joints use cone-twist limits, with an added hinge on knees and elbows. It starts from the current pose and velocities and blends back to animation. |
 | World | `src/physics/world.js` | Ground, crates, steps, a ramp, balls, and kinematic body proxies so balls hit characters while they animate. |
 | Springs | `src/physics/springs.js` | VRM-style jiggle, simulated in world space. |
-| GLB | `src/io/glb.js` | Import: snaps to bind pose, normalises scale and facing, aligns T-poses to the canonical A-pose, estimates colliders. Export: the body plus skinned clothes, in rest pose. |
+| GLB | `src/io/glb.js` | Import: checks required bones (hips, spine, head, arms, legs) up front, falls back for optional ones (missing `HeadTop_End`, `ToeBase`, `Toe_End`, `Spine1`/`Spine2` or `Neck`), decodes normalized 8/16-bit skin weights, snaps to bind pose, normalises scale and facing, aligns T-poses to the canonical A-pose, and estimates colliders. Export: an isolated rest-pose snapshot of the body plus skinned clothes, with no runtime data in `extras`. |
 
 ## Using a realistic base mesh (MakeHuman / MPFB)
 1. In Blender with MPFB, make a human and add the **Game engine** or **Mixamo** rig, then export a GLB with the skin. Clothes are optional.
