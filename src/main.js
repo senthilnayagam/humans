@@ -35,7 +35,7 @@ function onHit(ch, ball, bone) {
   setTimeout(() => ch.recover(), 3500 + Math.random() * 1500);
 }
 
-async function spawn(preset, user = {}, outfit = null, slot = chars.length) {
+async function spawn(preset, user = {}, outfit = null, slot = chars.length, attach = true) {
   const u = { ...PRESETS[preset], ...user, preset };
   setStatus('building ' + preset + '…');
   const t0 = performance.now();
@@ -45,7 +45,7 @@ async function spawn(preset, user = {}, outfit = null, slot = chars.length) {
   ch.onHit = onHit;
   ch.landmarks = null;
   ch.dressUp(outfit || { ...OUTFITS[preset] });
-  ch.attach(scene, pw);
+  if (attach) ch.attach(scene, pw);
   ch.stats = { tris: data.index.length / 3, ms: Math.round(performance.now() - t0) };
   setStatus(`${preset}: ${ch.stats.tris.toLocaleString()} tris, built in ${ch.stats.ms} ms`);
   return ch;
@@ -134,15 +134,21 @@ function select(ch) {
 }
 async function rebuildSelected() {
   if (!selected || selected.source === 'glb') return;
-  const i = chars.indexOf(selected);
   const old = selected;
-  const ch = await spawn(edit.preset, userFromEdit(), outfitFromEdit(), i);
+  // a newer rebuild of the same character supersedes this one
+  const token = (old._rebuildToken = (old._rebuildToken || 0) + 1);
+  const ch = await spawn(edit.preset, userFromEdit(), outfitFromEdit(), chars.indexOf(old), false);
+  // discard if the character was removed/replaced meanwhile, or a newer rebuild started
+  const i = chars.indexOf(old);
+  if (i < 0 || old.disposed || old._rebuildToken !== token) { ch.dispose(); setStatus('rebuild discarded (character changed meanwhile)'); return; }
+  ch.attach(scene, pw);
   ch.state = old.state; ch.springs.strength = settings.springs;
   chars[i] = ch;
   ch.group.position.copy(old.group.position); ch.heading = old.heading; ch.path = old.path; ch.setState(old.state || 'idle');
   for (const c of ch.cloths) c.reset();
   old.dispose();
-  select(ch); updateHelpers();
+  if (selected === old) select(ch);
+  updateHelpers();
 }
 async function addFromEditor() {
   const ch = await spawn(edit.preset, userFromEdit(), outfitFromEdit(), chars.length);
@@ -156,7 +162,9 @@ function redressSelected() {
 }
 function removeSelected() {
   if (!selected) return;
-  chars.splice(chars.indexOf(selected), 1); selected.dispose(); select(chars[0] || null); updateHelpers();
+  const i = chars.indexOf(selected);
+  if (i >= 0) chars.splice(i, 1);
+  selected.dispose(); select(chars[0] || null); updateHelpers();
 }
 async function exportSelected() {
   if (!selected) return;
@@ -252,7 +260,7 @@ pw.onStep.push((h) => { for (const ch of chars) ch.stepPhysics(h, pw.clothWorld)
   setStatus(`${chars.length} characters — ${chars.reduce((a, c) => a + c.stats.tris, 0).toLocaleString()} body tris`);
   window.__ready = true;
 })();
-window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, select: (i) => select(chars[i]) };
+window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, select: (i) => select(chars[i]), importFile, rebuildSelected, removeSelected };
 window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); pw.step(1 / 60); } };
 
 const clock = new THREE.Clock();
