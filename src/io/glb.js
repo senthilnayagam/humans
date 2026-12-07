@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { canonicalName } from '../rig/rig.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { canonicalName, missingRequired } from '../rig/rig.js';
 import { resolve } from '../body/params.js';
 import { buildSkeleton } from '../body/skeleton.js';
 
@@ -18,6 +19,9 @@ export async function loadGLB(arrayBuffer, { height = null, flip = false } = {})
   skinned.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count);
   const main = skinned[0];
   const skeleton = main.skeleton;
+  const found = skeleton.bones.map((b) => canonicalName(b.name)).filter(Boolean);
+  const miss = missingRequired(found);
+  if (miss.length) throw new Error(`rig is missing required bones: ${miss.join(', ')} (found ${found.length} recognised bones)`);
   // node transforms may hold an animated pose: snap every skeleton to its bind pose
   root.updateMatrixWorld(true);
   for (const m of skinned) m.skeleton.pose();
@@ -91,9 +95,10 @@ export function setupImported(ch) {
   w.applyMatrix4(toChar);
   w.computeVertexNormals();
   const bindWorld = main.bindMatrix.clone();
+  const { si, sw } = decodeSkin(w.attributes.skinIndex, w.attributes.skinWeight);
   ch.bodySource = {
     pos: w.attributes.position.array, nor: w.attributes.normal.array,
-    si: w.attributes.skinIndex.array, sw: w.attributes.skinWeight.array, index: w.index.array, nV: w.attributes.position.count,
+    si, sw, index: w.index.array, nV: w.attributes.position.count,
     // char -> geometry (bind) space for garment vertices
     charToGeo: new THREE.Matrix4().copy(toChar).invert(),
     // char -> "bind world" for CPU skinning (boneMatrix * boneInverse * bindMatrix * v)
@@ -114,10 +119,11 @@ export function setupImported(ch) {
   const cols = [];
   const p = new THREE.Vector3(), ab = new THREE.Vector3();
   for (const [bone, ja, jb] of segs) {
-    if (!rig.has(bone) || !rig.has(ja) || !rig.has(jb)) continue;
+    if (!rig.has(bone) || !rig.hasJoint(ja) || !rig.hasJoint(jb)) continue;
+    if (cols.some((c) => rig.bone(c.bone) === rig.bone(bone))) continue; // aliased spine bones
     const bi = boneIdx.get(rig.bone(bone));
     const A = rig.restOf(ja).clone(), B = rig.restOf(jb).clone();
-    if (bone === 'Head' && !rig.has('HeadTop_End')) B.copy(A).add(new THREE.Vector3(0, 0.2 * P.H / 1.7, 0));
+    if (A.distanceTo(B) < 1e-4) continue;
     const ds = [];
     for (let i = 0; i < src.nV; i++) {
       if (src.si[i * 4] !== bi || src.sw[i * 4] < 0.5) continue;
@@ -133,32 +139,66 @@ export function setupImported(ch) {
   ch.colliderDefs = cols.map((c) => ({ ...c, boneObj: rig.bone(c.bone), a: new THREE.Vector3(...c.a), b: new THREE.Vector3(...c.b) }));
   ch.colliders = ch.colliderDefs.map((c) => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: c.r, bone: c.bone }));
   const neck = cols.find((c) => c.bone === 'Neck'); P.neckR = Math.min(0.036 * P.H, Math.max(0.026 * P.H, neck ? neck.r : 0.03 * P.H)); if (neck) neck.r = P.neckR;
-  const head = rig.has('HeadTop_End') ? rig.restOf('HeadTop_End').y - rig.restOf('Neck').y : P.headH;
+  const head = rig.restOf('HeadTop_End').y - rig.restOf('Neck').y;
   P.headH = head * 0.92;
   ch.update(0);
 }
 
-export async function exportGLB(ch) {
-  const ex = new GLTFExporter();
-  // temporarily detach world-space cloth (not skinned) — it is simulated, not exportable as skin
-  // export the full body (not the copy with faces hidden under clothes)
-  const g = ch.body.mesh.geometry, culled = g && ch._fullIndex ? g.index : null;
-  if (culled) g.setIndex(new THREE.BufferAttribute(ch._fullIndex, 1));
-  const clothMeshes = ch.cloths.map((c) => c.mesh);
-  let res;
-  // export in the rest (bind) pose so other tools see a clean A-pose
-  const ident = new Map(); for (const bn of ch.rig.bones) ident.set(bn, new THREE.Quaternion());
-  const savedAlign = new Map(ch.rig.align); for (const bn of ch.rig.bones) ch.rig.align.set(bn, new THREE.Quaternion());
-  const pos = ch.group.position.clone(), rot = ch.group.rotation.y;
-  ch.group.position.set(0, 0, 0); ch.group.rotation.y = 0;
-  ch.rig.apply(ident, new THREE.Vector3());
-  ch.group.updateMatrixWorld(true);
-  try { res = await ex.parseAsync(ch.group, { binary: true, onlyVisible: true }); }
-  finally {
-    if (culled) g.setIndex(culled);
-    for (const [bn, q] of savedAlign) ch.rig.align.set(bn, q);
-    ch.group.position.copy(pos); ch.group.rotation.y = rot; ch.update(0);
+// Skin attributes as plain arrays: indices as integers, weights as floats that
+// sum to 1. Goes through the attribute accessors so normalized UNSIGNED_BYTE /
+// UNSIGNED_SHORT weights (common in GLB) are decoded, not read as 0..255.
+export function decodeSkin(idxAttr, wAttr) {
+  const n = idxAttr.count;
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let c = 0; c < 4; c++) {
+      si[i * 4 + c] = idxAttr.getComponent(i, c);
+      const v = Math.max(0, wAttr.getComponent(i, c));
+      sw[i * 4 + c] = v; sum += v;
+    }
+    if (sum > 0) for (let c = 0; c < 4; c++) sw[i * 4 + c] /= sum;
+    else { sw[i * 4] = 1; }
   }
-  void clothMeshes;
+  return { si, sw };
+}
+
+export async function exportGLB(ch) {
+  const snap = snapshotRestPose(ch);
+  let res;
+  try { res = await new GLTFExporter().parseAsync(snap, { binary: true, onlyVisible: true }); }
+  finally { for (const g of snap.ownedGeometries || []) g.dispose(); }
   return new Blob([res], { type: 'model/gltf-binary' });
+}
+
+// Synchronously clone the character in its rest (bind) pose, then restore the
+// live character. The clone owns its bones, so the animation loop running
+// during the async serialisation cannot change what gets exported.
+export function snapshotRestPose(ch) {
+  const rig = ch.rig;
+  const ident = new Map(); for (const bn of rig.bones) ident.set(bn, new THREE.Quaternion());
+  const savedAlign = new Map(rig.align); for (const bn of rig.bones) rig.align.set(bn, new THREE.Quaternion());
+  const pos = ch.group.position.clone(), rot = ch.group.rotation.y;
+  let snap;
+  try {
+    ch.group.position.set(0, 0, 0); ch.group.rotation.y = 0;
+    rig.apply(ident, new THREE.Vector3());
+    ch.group.updateMatrixWorld(true);
+    snap = SkeletonUtils.clone(ch.group);
+  } finally {
+    for (const [bn, q] of savedAlign) rig.align.set(bn, q);
+    ch.group.position.copy(pos); ch.group.rotation.y = rot;
+    ch.update(0);
+  }
+  snap.traverse((o) => {
+    o.userData = {}; // no runtime data in GLB extras
+    // export the full body, not the copy with faces hidden under clothes
+    if (o.isSkinnedMesh && o.name === 'Body' && ch._fullIndex) {
+      o.geometry = o.geometry.clone();
+      o.geometry.setIndex(new THREE.BufferAttribute(ch._fullIndex.slice(), 1));
+      (snap.ownedGeometries || (snap.ownedGeometries = [])).push(o.geometry);
+    }
+  });
+  snap.updateMatrixWorld(true);
+  return snap;
 }
