@@ -46,15 +46,18 @@ export class Ragdoll {
     const qG = ch.group.getWorldQuaternion(new THREE.Quaternion());
     this.qG = qG.clone(); this.qGi = qG.clone().invert();
     const totalMass = 70 * Math.pow(ch.P.H / 1.75, 2.6);
-    const world = (name) => ch.joints.get(rig.bone(name)).clone().applyMatrix4(M);
+    const world = (name) => rig.posedJoint(name, ch.deltas, ch.joints).applyMatrix4(M);
     const radius = (bone) => { const c = ch.colliders.find((c) => c.bone === bone); return c ? c.r : 0.04 * ch.P.H; };
     // snapshot all deltas (for bones not simulated)
     this.snap = new Map();
     for (const [b, q] of ch.deltas) this.snap.set(b, q.clone());
-    this.parts = {};
+    this.parts = {}; this.alias = {};
     const prevVel = ch._prevJointWorld;
     for (const [name, bone, ja, jb, rk, mf] of PARTS) {
-      if (!rig.has(bone) || !rig.has(ja) || !rig.has(jb)) continue;
+      if (!rig.has(bone) || !rig.hasJoint(ja) || !rig.hasJoint(jb)) continue;
+      // aliased bones (e.g. a rig with one spine bone): one body per bone
+      const owner = Object.entries(this.parts).find(([, p]) => p.bone === rig.bone(bone));
+      if (owner) { this.alias[name] = owner[0]; continue; }
       let A = world(ja), B = world(jb);
       if (name === 'head') { const top = B.clone(); B = top; A = world('Neck').lerp(world('Head'), 0.7); }
       if (name === 'chest') B = world('Neck').lerp(world('Spine2'), 0.15);
@@ -80,7 +83,8 @@ export class Ragdoll {
     }
     this.constraints = [];
     for (const [cn, pn, jbone, cone, twist, hinge] of JOINTS) {
-      const c = this.parts[cn], p = this.parts[pn]; if (!c || !p) continue;
+      const c = this.parts[cn] || this.parts[this.alias[cn]], p = this.parts[pn] || this.parts[this.alias[pn]];
+      if (!c || !p || c === p || !rig.has(jbone)) continue;
       const J = world(jbone);
       const pivotA = J.clone().sub(p.body.position).applyQuaternion(new THREE.Quaternion().copy(p.body.quaternion).invert());
       const pivotB = J.clone().sub(c.body.position).applyQuaternion(new THREE.Quaternion().copy(c.body.quaternion).invert());
