@@ -27,7 +27,28 @@ export class Rig {
     this.names = new Map();         // bone -> canonical name
     for (const [n, b] of Object.entries(boneMap)) this.names.set(b, n);
     this.align = new Map();         // bone -> quaternion (canonical alignment, char space)
+    // optional spine/neck bones some rigs omit: alias to the nearest existing one
+    const spineChain = ['Spine', 'Spine1', 'Spine2'];
+    for (const n of spineChain) if (!this.map[n]) { const alt = spineChain.map((m) => this.map[m]).filter(Boolean); if (alt.length) this.map[n] = n === 'Spine' ? alt[0] : alt[alt.length - 1]; }
+    if (!this.map.Neck && this.map.Head) this.map.Neck = this.map.Head.parent?.isBone ? this.map.Head.parent : this.map.Spine2;
+    this.virtual = {};              // missing end joints: { parent bone, rest offset }
     this.captureRest();
+    this._addFallbacks();
+  }
+
+  // Virtual end joints for rigs without HeadTop_End / ToeBase / Toe_End.
+  _addFallbacks() {
+    const has = (n) => !!this.map[n];
+    const H = has('Head') ? this.restOf('Head').y * 1.07 : this.restOf('Hips').y * 2;
+    const add = (name, parentName, off) => { if (!has(name) && has(parentName)) this.virtual[name] = { parent: this.map[parentName], offset: off }; };
+    add('HeadTop_End', 'Head', new THREE.Vector3(0, 0.1 * H, 0));
+    for (const S of ['Left', 'Right']) {
+      if (!has(S + 'Foot')) continue;
+      const fy = this.restOf(S + 'Foot').y;
+      add(S + 'ToeBase', S + 'Foot', new THREE.Vector3(0, -fy + 0.012 * H, 0.075 * H));
+      if (has(S + 'ToeBase')) add(S + 'Toe_End', S + 'ToeBase', new THREE.Vector3(0, 0, 0.04 * H));
+      else add(S + 'Toe_End', S + 'Foot', new THREE.Vector3(0, -fy + 0.01 * H, 0.115 * H));
+    }
   }
 
   captureRest() {
@@ -51,7 +72,22 @@ export class Rig {
 
   bone(name) { return this.map[name]; }
   has(name) { return !!this.map[name]; }
-  restOf(name) { return this.restPos.get(this.map[name]); }
+  // a real bone or a virtual fallback joint
+  hasJoint(name) { return !!this.map[name] || !!this.virtual?.[name]; }
+  restOf(name) {
+    const b = this.map[name];
+    if (b) return this.restPos.get(b);
+    const v = this.virtual?.[name];
+    return v ? this.restPos.get(v.parent).clone().add(v.offset) : undefined;
+  }
+  // character-space position of a joint for a given pose (works for virtual joints)
+  posedJoint(name, deltas, joints, out = new THREE.Vector3()) {
+    const b = this.map[name];
+    if (b) return out.copy(joints.get(b));
+    const v = this.virtual[name];
+    _q.copy(deltas.get(v.parent)).multiply(this.align.get(v.parent));
+    return out.copy(v.offset).applyQuaternion(_q).add(joints.get(v.parent));
+  }
 
   // Length between two canonical joints in rest.
   segLen(a, b) { return this.restOf(a).distanceTo(this.restOf(b)); }
@@ -146,6 +182,15 @@ export class Rig {
     b.getWorldPosition(out);
     return this.root.worldToLocal(out);
   }
+}
+
+// Bones a rig must have to be driven (spine/neck/ends have fallbacks).
+export const REQUIRED = ['Hips', 'Head', ...['Left', 'Right'].flatMap((S) => [S + 'Arm', S + 'ForeArm', S + 'Hand', S + 'UpLeg', S + 'Leg', S + 'Foot'])];
+export function missingRequired(names) {
+  const set = new Set(names);
+  const miss = REQUIRED.filter((n) => !set.has(n));
+  if (!['Spine', 'Spine1', 'Spine2'].some((n) => set.has(n))) miss.push('Spine (any spine bone)');
+  return miss;
 }
 
 // Bone-name normalisation for imported rigs. Returns canonical name or null.
