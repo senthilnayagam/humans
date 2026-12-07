@@ -52,6 +52,7 @@ export class Character {
       // tangent direction (counter-clockwise) with radial correction
       const tang = _v2.set(-rel.z, 0, rel.x).multiplyScalar(p.dir / r);
       tang.addScaledVector(rel, -(r - p.radius) * 0.8 / r).normalize();
+      this._avoid(tang);
       const want = Math.atan2(tang.x, tang.z);
       let dh = want - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       this.heading += dh * Math.min(1, dt * 3);
@@ -61,6 +62,36 @@ export class Character {
       this.group.position.z += Math.cos(this.heading) * v * dt;
     }
     this.group.rotation.y = this.heading;
+  }
+
+  // Steer away from obstacle footprints (boxes: {center, half, quat, qinv}).
+  // Distances are measured from a look-ahead point, so the character starts
+  // turning before it reaches the obstacle, then rejoins its path.
+  _avoid(dir) {
+    if (!this.obstacles || !this.obstacles.length) return dir;
+    const H = this.P.H;
+    const body = 0.18 * H / 1.7 + 0.12;          // body + skirt clearance
+    const reach = 1.1;                           // start steering this far out
+    const fwd = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)); // not _v2: that is the caller's direction
+    const look = this.group.position.clone().addScaledVector(fwd, 0.6 + this.loco.speed * 0.35);
+    const push = new THREE.Vector3();
+    for (const b of this.obstacles) {
+      if (b.center.y - b.half.y > H * 0.6) continue; // overhead, not in the way
+      for (const p of [this.group.position, look]) {
+        const l = p.clone().sub(b.center).applyQuaternion(b.qinv); l.y = 0;
+        const cx = Math.max(-b.half.x, Math.min(b.half.x, l.x)), cz = Math.max(-b.half.z, Math.min(b.half.z, l.z));
+        const d = new THREE.Vector3(l.x - cx, 0, l.z - cz);
+        let dist = d.length();
+        if (dist < 1e-4) { d.set(l.x, 0, l.z); dist = 0; } // inside: push out from the centre
+        const gap = dist - body;
+        if (gap > reach) continue;
+        const w = Math.pow(1 - Math.max(0, gap) / reach, 2) * (gap < 0 ? 3 : 1);
+        d.normalize().applyQuaternion(b.quat); d.y = 0;
+        push.addScaledVector(d.normalize(), w);
+      }
+    }
+    if (push.lengthSq() > 0) dir.addScaledVector(push, 2.2).normalize();
+    return dir;
   }
 
   update(dt) {

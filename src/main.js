@@ -55,13 +55,14 @@ function layoutChar(ch, i, n) {
   if (settings.layout === 'lineup') {
     ch.path = { type: 'still' }; ch.placeAt((i - (n - 1) / 2) * 0.95, 0, 0, 0); ch.setState(ch.state || 'idle');
   } else {
-    const radius = 1.3 + i * 0.62;
+    const radius = 1.2 + (i % 4) * 0.5 + Math.floor(i / 4) * 0.25; // fits inside the clear area; avoidance handles the rest
     const a = i * 1.7;
     ch.path = { type: 'circle', center: new THREE.Vector3(0, 0, 0), radius, dir: i % 2 ? -1 : 1 };
     ch.placeAt(Math.cos(a) * radius, Math.sin(a) * radius, 0);
     ch.heading = Math.atan2(-Math.sin(a) * ch.path.dir, Math.cos(a) * ch.path.dir);
     ch.setState(['walk', 'walk', 'jog', 'walk', 'run'][i % 5]);
   }
+  ch.obstacles = pw.clothWorld.boxes;
   ch.springs.reset();
   for (const c of ch.cloths) c.reset();
 }

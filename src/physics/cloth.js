@@ -30,8 +30,8 @@ function nearestWeights(src, p) {
 }
 
 export class Cloth {
-  constructor(character, { rows, cols, wrap, restFn, pinRows = 1, color, kind = 'jersey', thick = 0.004, stiffness = 1, bend = 0.3, colliders, mass = 1, drag = 0.02, render = 'sheet', radiusFn, uvScale = 10, name = 'Cloth', inflate = 1.0, pinStiff = 0 }) {
-    this.inflate = inflate;
+  constructor(character, { rows, cols, wrap, restFn, pinRows = 1, color, kind = 'jersey', thick = 0.004, stiffness = 1, bend = 0.3, colliders, mass = 1, drag = 0.02, render = 'sheet', radiusFn, uvScale = 10, name = 'Cloth', inflate = 1.0, pinStiff = 0, antiTwist = 0 }) {
+    this.inflate = inflate; this.antiTwist = antiTwist;
     this.ch = character; this.rows = rows; this.cols = cols; this.wrap = wrap;
     this.thick = thick; this.drag = drag; this.colliderNames = colliders;
     const n = rows * cols;
@@ -52,6 +52,7 @@ export class Cloth {
         this.pins.push({ i, bindPos: bp, si: w.si, sw: w.sw });
       }
     }
+    if (antiTwist > 0) this._initTwistFrame(character);
     // constraints [a, b, rest, stiffness]
     const C = [];
     const idx = (r, c) => r * cols + ((c + cols) % cols);
@@ -90,6 +91,52 @@ export class Cloth {
   }
 
   reset() { this._initWorld(); }
+
+  // Anti-twist frame: the hips bone. Particles are compared with their rest
+  // angle around the body's vertical axis in bind space (centre = pin ring
+  // centroid, axis = top-ring -> bottom-ring direction), so this works for the
+  // procedural body and for imported GLBs whose bind space is rotated/scaled.
+  _initTwistFrame(ch) {
+    const sk = ch.body.skeleton, hips = ch.rig.bone('Hips');
+    this.twistBone = sk.bones.indexOf(hips);
+    const toBind = ch.bodySource.charToBindWorld;
+    const bp = (i) => { const v = new THREE.Vector3().fromArray(this.bind, i * 3); return toBind ? v.applyMatrix4(toBind) : v; };
+    const top = new THREE.Vector3(), bot = new THREE.Vector3();
+    for (let c = 0; c < this.cols; c++) { top.add(bp(c)); bot.add(bp((this.rows - 1) * this.cols + c)); }
+    top.divideScalar(this.cols); bot.divideScalar(this.cols);
+    this.twAxis = bot.clone().sub(top).normalize();          // points down the skirt
+    this.twCenter = top;
+    // a reference direction perpendicular to the axis, and each particle's rest angle
+    const ref = Math.abs(this.twAxis.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+    this.twU = ref.addScaledVector(this.twAxis, -ref.dot(this.twAxis)).normalize();
+    this.twV = new THREE.Vector3().crossVectors(this.twAxis, this.twU);
+    this.restAng = new Float32Array(this.n);
+    for (let i = 0; i < this.n; i++) {
+      const d = bp(i).sub(this.twCenter);
+      this.restAng[i] = Math.atan2(d.dot(this.twV), d.dot(this.twU));
+    }
+  }
+
+  // Rotate each free particle a fraction of the way back to its rest angle
+  // around the body axis. Radial swing and flare are untouched.
+  _antiTwist() {
+    if (this.twistBone < 0) return;
+    const sk = this.ch.body.skeleton;
+    const M = _m.multiplyMatrices(sk.bones[this.twistBone].matrixWorld, sk.boneInverses[this.twistBone]);
+    const Mi = _m2.copy(M).invert();
+    const k = this.antiTwist, x = this.x, im = this.invm;
+    const c = this.twCenter, ax = this.twAxis, U = this.twU, V = this.twV;
+    const q = new THREE.Quaternion(), d = new THREE.Vector3();
+    for (let i = 0; i < this.n; i++) {
+      if (!im[i]) continue;
+      d.fromArray(x, i * 3).applyMatrix4(Mi).sub(c);
+      let err = this.restAng[i] - Math.atan2(d.dot(V), d.dot(U));
+      err = Math.atan2(Math.sin(err), Math.cos(err));
+      q.setFromAxisAngle(ax, err * k); // V = axis x U, so +rotation about axis increases atan2(v, u)
+      d.applyQuaternion(q).add(c).applyMatrix4(M);
+      x[i * 3] = d.x; x[i * 3 + 1] = d.y; x[i * 3 + 2] = d.z;
+    }
+  }
 
   _makeSheet(color, kind, uvScale) {
     const g = new THREE.BufferGeometry();
@@ -169,6 +216,7 @@ export class Cloth {
       }
       this._collide(caps, world);
     }
+    if (this.antiTwist > 0) { this._antiTwist(); this._collide(caps, world); }
     this._updateMesh();
   }
 
@@ -275,7 +323,7 @@ export function makeSkirt(ch, { length = 0.55, flare = 0.35, color = '#7a2b3a', 
     const rad = (r === 0 ? sec[c] + 0.004 * H : hug + Math.max(0, y0 - y) * flare);
     out.set(Math.sin(a) * rad, y, Math.cos(a) * rad);
   };
-  return new Cloth(ch, { rows, cols, wrap: true, restFn, color, kind, thick: 0.006 * H / 1.7, stiffness: 0.9, bend: 0.25, colliders: ['Hips', 'Spine', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'], name: 'Skirt', inflate: 1.22, pinRows: 2 });
+  return new Cloth(ch, { rows, cols, wrap: true, restFn, color, kind, thick: 0.006 * H / 1.7, stiffness: 0.9, bend: 0.25, colliders: ['Hips', 'Spine', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'], name: 'Skirt', inflate: 1.22, pinRows: 2, antiTwist: 0.08 });
 }
 
 export function makeLongHair(ch, { length = 0.32, color = '#151010' } = {}) {
