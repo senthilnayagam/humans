@@ -52,3 +52,29 @@ export function makeProceduralBody(data, user) {
   }
   return { mesh, skeleton, bones, byName, root };
 }
+
+// Coarse copy of the body, skinned to the same skeleton and never drawn: the cloth solver's
+// collider (a 1.6 cm mesh is ~10x fewer triangles than the drawn body, so skinning and the
+// search tree stay cheap).
+export function makeColliderProxy(data, body) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(data.position, 3));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.skinIndex, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(data.skinWeight, 4));
+  // hands and fingers are left out: thinner than the cloth's edges, they snag a skirt and carry it
+  // along (three-drape's notes describe this); skirt wearers hold their arms a little out instead
+  const isHand = data.bones.map((b) => /Hand/.test(b.name));
+  const keep = [];
+  for (let f = 0; f < data.index.length; f += 3) {
+    let hand = 0;
+    for (let e = 0; e < 3; e++) if (isHand[data.skinIndex[data.index[f + e] * 4]]) hand++;
+    if (hand < 3) keep.push(data.index[f], data.index[f + 1], data.index[f + 2]);
+  }
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1));
+  const proxy = new THREE.SkinnedMesh(geo, new THREE.MeshBasicMaterial({ visible: false }));
+  proxy.name = 'ClothCollider';
+  proxy.visible = false; proxy.frustumCulled = false;
+  proxy.bind(body.skeleton, new THREE.Matrix4());
+  body.mesh.add(proxy);
+  return proxy;
+}

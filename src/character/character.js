@@ -55,7 +55,10 @@ export class Character {
       this._avoid(tang);
       const want = Math.atan2(tang.x, tang.z);
       let dh = want - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-      this.heading += dh * Math.min(1, dt * 3);
+      // smooth, rate-limited turning (people turn ~90–150°/s at walking pace;
+      // faster whips the skirt and hair around)
+      const maxTurn = (2.4 - Math.min(1.2, this.loco.speed * 0.3)) * dt;
+      this.heading += Math.max(-maxTurn, Math.min(maxTurn, dh * Math.min(1, dt * 2.5)));
     }
     if (v > 0.001 && p.type !== 'still') {
       this.group.position.x += Math.sin(this.heading) * v * dt;
@@ -90,8 +93,40 @@ export class Character {
         push.addScaledVector(d.normalize(), w);
       }
     }
+    // other characters: steer to pass where they will be over the next ~1.5 s
+    if (this.others) {
+      const me = this.group.position, myV = fwd.clone().multiplyScalar(this.loco.speed);
+      const right = new THREE.Vector3(fwd.z, 0, -fwd.x).negate(); // character's right (+X is its left)
+      for (const o of this.others) {
+        if (o === this || o.disposed || o.isRagdoll) continue;
+        const op = o.group.position;
+        const rel = new THREE.Vector3(me.x - op.x, 0, me.z - op.z);
+        if (rel.lengthSq() > 25) continue;
+        const oV = new THREE.Vector3(Math.sin(o.heading), 0, Math.cos(o.heading)).multiplyScalar(o.path.type === 'still' ? 0 : o.loco.speed);
+        const rv = myV.clone().sub(oV);
+        const tStar = rv.lengthSq() > 1e-6 ? Math.max(0, Math.min(2.2, -rel.dot(rv) / rv.lengthSq())) : 0;
+        const sep = rel.clone().addScaledVector(rv, tStar);              // separation at closest approach
+        const need = this.personal + o.personal + 0.55;
+        const d = sep.length();
+        if (d > need) continue;
+        let away = d > 1e-3 ? sep.multiplyScalar(1 / d) : right.clone();
+        // head-on: always pass on the right, so two walkers never mirror each other
+        if (Math.abs(away.dot(fwd)) > 0.85) away = right.clone();
+        else away.addScaledVector(right, 0.35).normalize();
+        const w = (1 - d / need) * (1 - tStar / 2.2 * 0.6) * 1.8;
+        push.addScaledVector(away, w);
+      }
+    }
     if (push.lengthSq() > 0) dir.addScaledVector(push, 2.2).normalize();
     return dir;
+  }
+
+  // Body radius on the ground plane (wider with a skirt).
+  get personal() {
+    // a skirt's flare and the other walker's swinging hands need room: the cloth solver treats
+    // every body as a collider for every garment
+    if (this._personal === undefined) this._personal = 0.17 * this.P.H / 1.7 + (this.cloths.some((c) => c.mesh.name === 'Skirt') ? 0.2 : 0.06);
+    return this._personal;
   }
 
   update(dt) {
@@ -140,6 +175,9 @@ export class Character {
   }
   dressUp(outfit) {
     applyOutfit(this, outfit, this.user);
+    this._personal = undefined;
+    // hands clear of a skirt's flare (a hand inside it drags the cloth along)
+    this.loco.armOut = this.cloths.some((c) => c.mesh.name === 'Skirt') ? 0.13 + (1 - this.P.grow) * 0.05 : 0;
     if (this.scene) for (const c of this.cloths) this.scene.add(c.mesh);
   }
   stepPhysics(h, clothWorld) {
@@ -186,8 +224,26 @@ export class Character {
     this.disposed = true;
     if (this.ragdoll?.active) this.ragdoll.deactivate();
     this.proxies?.dispose();
-    for (const c of this.cloths) { c.mesh.parent?.remove(c.mesh); c.mesh.geometry.dispose(); }
+    for (const c of this.cloths) { if (c.dispose) c.dispose(); else { c.mesh.parent?.remove(c.mesh); c.mesh.geometry.dispose(); } }
+    this.drapeWorld?.removeCharacter(this);
     this.group.parent?.remove(this.group);
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  }
+}
+
+// Safety net after movement: push overlapping characters apart on the ground
+// plane (half each; a standing or ragdolled character is treated as fixed).
+export function separateCharacters(chars) {
+  for (let i = 0; i < chars.length; i++) for (let j = i + 1; j < chars.length; j++) {
+    const a = chars[i], b = chars[j];
+    if (a.disposed || b.disposed || a.isRagdoll || b.isRagdoll) continue;
+    const pa = a.group.position, pb = b.group.position;
+    const dx = pa.x - pb.x, dz = pa.z - pb.z, d = Math.hypot(dx, dz), need = a.personal + b.personal;
+    if (d >= need) continue;
+    const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0, over = need - d;
+    const ma = a.path.type === 'still' ? 0 : 1, mb = b.path.type === 'still' ? 0 : 1, m = ma + mb;
+    if (!m) continue;
+    pa.x += nx * over * ma / m; pa.z += nz * over * ma / m;
+    pb.x -= nx * over * mb / m; pb.z -= nz * over * mb / m;
   }
 }
