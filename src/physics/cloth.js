@@ -30,8 +30,25 @@ export function nearestWeights(src, p) {
   return { si: Array.from(src.si.slice(bi * 4, bi * 4 + 4)), sw: Array.from(src.sw.slice(bi * 4, bi * 4 + 4)), idx: bi };
 }
 
+// Keep only the weights on bones whose names match `allow` (renormalised), so a pinned ring
+// such as a waistband moves rigidly with the torso instead of swinging with each thigh.
+// Falls back to the original weights if none match.
+export function rigidWeights(bones, w, allow) {
+  if (!allow || !bones) return w;
+  const si = [], sw = [];
+  for (let k = 0; k < w.sw.length; k++) if (w.sw[k] > 0 && allow.test(bones[w.si[k]]?.name || '')) { si.push(w.si[k]); sw.push(w.sw[k]); }
+  if (!sw.length) {
+    const hips = bones.findIndex((b) => /Hips$/.test(b.name));
+    if (hips < 0) return w;
+    return { ...w, si: [hips, 0, 0, 0], sw: [1, 0, 0, 0] };
+  }
+  const t = sw.reduce((a, b) => a + b, 0);
+  while (si.length < 4) { si.push(0); sw.push(0); }
+  return { ...w, si, sw: sw.map((v) => v / t) };
+}
+
 export class Cloth {
-  constructor(character, { rows, cols, wrap, restFn, pinRows = 1, color, kind = 'jersey', thick = 0.004, stiffness = 1, bend = 0.3, colliders, mass = 1, drag = 0.02, render = 'sheet', radiusFn, uvScale = 10, name = 'Cloth', inflate = 1.0, pinStiff = 0, antiTwist = 0 }) {
+  constructor(character, { rows, cols, wrap, restFn, pinRows = 1, color, kind = 'jersey', thick = 0.004, stiffness = 1, bend = 0.3, colliders, mass = 1, drag = 0.02, render = 'sheet', radiusFn, uvScale = 10, name = 'Cloth', inflate = 1.0, pinStiff = 0, antiTwist = 0, pinBones = null }) {
     this.inflate = inflate; this.antiTwist = antiTwist;
     this.ch = character; this.rows = rows; this.cols = cols; this.wrap = wrap;
     this.thick = thick; this.drag = drag; this.colliderNames = colliders;
@@ -48,7 +65,7 @@ export class Cloth {
       this.bind[i * 3] = p.x; this.bind[i * 3 + 1] = p.y; this.bind[i * 3 + 2] = p.z;
       if (r < pinRows) {
         this.invm[i] = 0;
-        const w = nearestWeights(src, p);
+        const w = rigidWeights(character.body?.skeleton?.bones, nearestWeights(src, p), pinBones);
         const bp = p.clone(); if (src.charToBindWorld) bp.applyMatrix4(src.charToBindWorld);
         this.pins.push({ i, bindPos: bp, si: w.si, sw: w.sw });
       }
@@ -309,6 +326,9 @@ function sectionRadius(src, y, band, bins) {
   return R;
 }
 
+const WAIST_BONES = /(Hips|Spine)$/; // not the jiggle bones (Belly, Glute) or thighs
+const HEAD_BONES = /(Head|Neck)$/;
+
 // Skirt / dress skirt: a tube from the waist, pinned for two rows, flaring to the hem.
 // With three-drape (ch.drapeWorld) the grid is coarser (~2.5 cm), which suits the learned
 // solver's stability limit and its cost; the position-based fallback keeps the fine grid.
@@ -335,8 +355,8 @@ export function makeSkirt(ch, { length = 0.55, flare = 0.35, color = '#7a2b3a', 
     const rad = (r === 0 ? sec[c] + 0.004 * H : hug + Math.max(0, y0 - y) * flare);
     out.set(Math.sin(a) * rad, y, Math.cos(a) * rad);
   };
-  if (drape) return new DrapeGarment(ch, ch.drapeWorld, { rows, cols, wrap: true, restFn, pinRows: 2, color, kind, name: 'Skirt', material: DRAPE_MATERIALS.skirt });
-  return new Cloth(ch, { rows, cols, wrap: true, restFn, color, kind, thick: 0.006 * H / 1.7, stiffness: 0.9, bend: 0.25, colliders: ['Hips', 'Spine', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'], name: 'Skirt', inflate: 1.22, pinRows: 2, antiTwist: 0.15 });
+  if (drape) return new DrapeGarment(ch, ch.drapeWorld, { rows, cols, wrap: true, restFn, pinRows: 2, pinBones: WAIST_BONES, color, kind, name: 'Skirt', material: DRAPE_MATERIALS.skirt });
+  return new Cloth(ch, { rows, cols, wrap: true, restFn, color, kind, thick: 0.006 * H / 1.7, stiffness: 0.9, bend: 0.25, colliders: ['Hips', 'Spine', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'], name: 'Skirt', inflate: 1.22, pinRows: 2, pinBones: WAIST_BONES, antiTwist: 0.15 });
 }
 
 export function makeLongHair(ch, { length = 0.32, color = '#151010' } = {}) {
@@ -363,8 +383,8 @@ export function makeLongHair(ch, { length = 0.32, color = '#151010' } = {}) {
     }
     out.set(Math.sin(a) * R * (1.15 + t * 0.25), c0.y - drop, c0.z - Math.cos(a) * R * (1.15 + t * 0.1));
   };
-  if (drape) return new DrapeGarment(ch, ch.drapeWorld, { rows, cols, wrap: false, restFn, pinRows: 2, color, kind: 'hair', name: 'LongHair', uvScale: 6, material: DRAPE_MATERIALS.hair });
-  return new Cloth(ch, { rows, cols, wrap: false, restFn, pinRows: 2, color, kind: 'hair', thick: 0.008, stiffness: 0.6, bend: 0.15, colliders: ['Head', 'Neck', 'Spine2', 'LeftArm', 'RightArm', 'Spine'], drag: 0.04, name: 'LongHair', uvScale: 6 });
+  if (drape) return new DrapeGarment(ch, ch.drapeWorld, { rows, cols, wrap: false, restFn, pinRows: 2, pinBones: HEAD_BONES, color, kind: 'hair', name: 'LongHair', uvScale: 6, material: DRAPE_MATERIALS.hair });
+  return new Cloth(ch, { rows, cols, wrap: false, restFn, pinRows: 2, pinBones: HEAD_BONES, color, kind: 'hair', thick: 0.008, stiffness: 0.6, bend: 0.15, colliders: ['Head', 'Neck', 'Spine2', 'LeftArm', 'RightArm', 'Spine'], drag: 0.04, name: 'LongHair', uvScale: 6 });
 }
 
 // The ponytail is a single strand (no surface for a cloth solver), so it stays a spring chain.

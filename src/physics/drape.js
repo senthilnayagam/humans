@@ -8,39 +8,44 @@
 // interface as the position-based `Cloth` (mesh, step, reset, dispose), which remains the
 // fallback where the browser has no WebGPU.
 import * as THREE from 'three';
-import { Drape } from '../vendor/three-drape/index.ts';
-import { skinPoint, nearestWeights } from './cloth.js';
+import { Drape, loadWeights } from '../vendor/three-drape/index.ts';
+import { skinPoint, nearestWeights, rigidWeights } from './cloth.js';
 import { makeFabricMaterial } from '../clothes/fabric.js';
 
 const BALL_SLOTS = 7; // three-drape takes up to 8 sphere/plane colliders; one is the ground
 const PARKED = new THREE.Vector3(0, -50, 0);
+// the settings three-drape's own dress demo runs with
+const PARAMS = { dt: 1 / 180, iterations: 5, damping: 0.9, velocitySmoothing: 0.045, windDrag: 1, selfContact: false, triangleContact: true };
 
+// One solver world per character (a three-drape `Drape` that holds only that character's body,
+// the ground, the blocks and nearby balls), all on one GPU device with one copy of the weights.
+// With a single shared world every body collided with every garment, and a passer-by's arm in a
+// wide skirt tore it.
 export class DrapeWorld {
   // Resolves to null where WebGPU is not available (the caller keeps position-based cloth).
   static async create(pw, { weights = `${import.meta.env.BASE_URL}nedo-48.bin` } = {}) {
-    if (!globalThis.navigator?.gpu) return null;
-    let drape;
+    const gpu = globalThis.navigator?.gpu;
+    if (!gpu) return null;
     try {
-      drape = await Drape.create({
-        weights, backend: 'webgpu',
-        // the settings three-drape's own dress demo runs with
-        params: { dt: 1 / 180, iterations: 5, damping: 0.9, velocitySmoothing: 0.045, windDrag: 1, selfContact: false, triangleContact: true },
-      });
+      const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!adapter) throw new Error('no WebGPU adapter');
+      const features = adapter.features.has('shader-f16') ? ['shader-f16'] : [];
+      const device = await adapter.requestDevice({ requiredFeatures: features });
+      const parsed = await loadWeights(weights);
+      return new DrapeWorld(pw, device, parsed);
     } catch (err) {
       console.warn('three-drape unavailable, using position-based cloth:', err);
       return null;
     }
-    return new DrapeWorld(drape, pw);
   }
 
-  constructor(drape, pw) {
-    this.drape = drape; this.pw = pw;
+  constructor(pw, device, weights) {
+    this.pw = pw; this.device = device; this.weights = weights;
+    this.precision = device.features.has('shader-f16') ? 'float16' : 'float32';
+    this.margin = 0.006; // with triangle contact (see three-drape's README)
+    this.sims = new Map();     // character -> { drape, slots, shown, raw, pending }
+    this.colliders = new Map(); // character -> collider mesh (set before the sim exists)
     this.garments = new Set();
-    this.bodies = new Map(); // character -> MeshCollider
-    this.margin = 0.006;     // with triangle contact (see three-drape's README)
-    drape.addPlane(new THREE.Vector3(0, 1, 0), 0);
-    for (const b of pw.boxes) drape.addMesh(b.mesh, { margin: this.margin });
-    this.slots = Array.from({ length: BALL_SLOTS }, () => ({ sphere: drape.addSphere(PARKED, 0.01), ball: null }));
     this.wind = new THREE.Vector3();
     this.pending = Promise.resolve();
   }
@@ -48,45 +53,89 @@ export class DrapeWorld {
   // A character's body as a collider: its coarse proxy (procedural) or its own skinned mesh (GLB).
   addCharacter(ch, colliderMesh) {
     this.removeCharacter(ch);
-    this.bodies.set(ch, this.drape.addMesh(colliderMesh, { margin: this.margin }));
-    this.drape.placeColliders();
+    this.colliders.set(ch, colliderMesh);
   }
   removeCharacter(ch) {
-    const c = this.bodies.get(ch);
-    if (c) { this.drape.removeCollider(c); this.bodies.delete(ch); }
+    this.colliders.delete(ch);
+    const sim = this.sims.get(ch);
+    if (sim) { this.sims.delete(ch); sim.dead = true; sim.ready.then((s) => s && s.drape.dispose()); }
   }
-  // Characters were moved by hand (layout, recovery): take their bodies as standing there.
-  placed() { this.drape.placeColliders(); }
 
-  _assignBalls() {
-    const balls = this.pw.balls;
-    const centers = [...this.garments].filter((g) => g.cloth).map((g) => g.center());
-    // the balls closest to any garment get the slots
-    const scored = balls.map((b) => ({ b, d: centers.length ? Math.min(...centers.map((c) => c.distanceToSquared(b.mesh.position))) : 1e9 }))
+  // The character's own solver world, made on first use.
+  simFor(ch) {
+    let sim = this.sims.get(ch);
+    if (sim) return sim.ready;
+    sim = { shown: null, raw: null, pending: Promise.resolve(), dead: false };
+    sim.ready = Drape.create({ weights: this.weights, device: this.device, params: PARAMS }).then((drape) => {
+      if (sim.dead) { drape.dispose(); return null; }
+      sim.drape = drape;
+      drape.addPlane(new THREE.Vector3(0, 1, 0), 0);
+      for (const b of this.pw.boxes) drape.addMesh(b.mesh, { margin: this.margin });
+      const body = this.colliders.get(ch);
+      if (body) drape.addMesh(body, { margin: this.margin });
+      sim.slots = Array.from({ length: BALL_SLOTS }, () => ({ sphere: drape.addSphere(PARKED, 0.01), ball: null }));
+      return sim;
+    });
+    this.sims.set(ch, sim);
+    return sim.ready;
+  }
+
+  // Characters were moved by hand (layout, recovery): take their bodies as standing there.
+  placed() { for (const sim of this.sims.values()) sim.drape?.placeColliders(); }
+
+  _assignBalls(sim, center) {
+    const scored = this.pw.balls.map((b) => ({ b, d: center.distanceToSquared(b.mesh.position) }))
       .filter((s) => s.d < 9).sort((a, b) => a.d - b.d).slice(0, BALL_SLOTS).map((s) => s.b);
-    for (const s of this.slots) if (s.ball && !scored.includes(s.ball)) s.ball = null;
+    for (const s of sim.slots) if (s.ball && !scored.includes(s.ball)) s.ball = null;
     for (const b of scored) {
-      if (this.slots.some((s) => s.ball === b)) continue;
-      const free = this.slots.find((s) => !s.ball);
+      if (sim.slots.some((s) => s.ball === b)) continue;
+      const free = sim.slots.find((s) => !s.ball);
       free.ball = b;
       free.sphere.center.copy(b.mesh.position);
       free.sphere.previous.copy(b.mesh.position); // arrive in place, not swept up from the parking spot
     }
-    for (const s of this.slots) {
+    for (const s of sim.slots) {
       if (s.ball) { s.sphere.center.copy(s.ball.mesh.position); s.sphere.radius = s.ball.r + 0.004; }
       else { s.sphere.center.copy(PARKED); s.sphere.previous.copy(PARKED); }
     }
   }
 
-  // Once per rendered frame, after the characters were posed.
+  // Once per rendered frame, after the characters were posed. Each character is snapshotted when
+  // its cloth step really starts, so it can be drawn in the pose that step was solved against.
   step(dt) {
-    if (!this.garments.size) return this.pending;
-    for (const g of this.garments) g.updatePins();
-    this._assignBalls();
-    this.drape.params.wind = [this.wind.x, this.wind.y, this.wind.z];
-    // three-drape can reject a step whose cloth was removed meanwhile; nothing is lost
-    this.pending = this.drape.step(dt).catch(() => undefined).then(() => this._guard());
+    const waits = [];
+    for (const [ch, sim] of this.sims) {
+      if (!sim.drape || !sim.drape.cloths.length) { sim.shown = null; continue; }
+      const mine = [...this.garments].filter((g) => g.ch === ch && g.cloth);
+      ch.group.updateMatrixWorld(true); // pins are skinned from the bones' world matrices
+      for (const g of mine) g.updatePins();
+      this._assignBalls(sim, ch.group.position);
+      sim.drape.params.wind = [this.wind.x, this.wind.y, this.wind.z];
+      const raw = sim.drape.step(dt);
+      if (raw !== sim.raw) { // a new step (not skipped because two are still under way)
+        sim.raw = raw;
+        const snap = snapshotPose([ch]);
+        // a step whose cloth was removed meanwhile can reject; nothing is lost
+        sim.pending = raw.catch(() => undefined).then(() => { sim.shown = snap; });
+      }
+      waits.push(sim.pending);
+    }
+    this.pending = Promise.all(waits).then(() => this._guard());
     return this.pending;
+  }
+
+  // A cloth step takes longer than a display frame on many GPUs, so up to two are under way and
+  // the cloth on screen is a frame or two old. Drawn in the current pose, legs come through the
+  // skirt and the waist runs ahead of it (three-drape's README describes this). Draw each
+  // character in the pose its cloth was solved against; returns a function that puts the current
+  // pose back after rendering (animation and steering go on from it).
+  showResolved() {
+    const snap = new Map();
+    for (const sim of this.sims.values()) if (sim.shown) for (const [ch, s] of sim.shown) snap.set(ch, s);
+    if (!snap.size) return null;
+    const current = snapshotPose([...snap.keys()]);
+    applyPose(snap);
+    return () => applyPose(current);
   }
 
   // Safety net: a garment torn apart (a fast limb through it, a teleport) is rebuilt from the
@@ -94,6 +143,26 @@ export class DrapeWorld {
   _guard() {
     if ((this._frame = (this._frame || 0) + 1) % 15) return;
     for (const g of [...this.garments]) if (g.cloth && g.torn()) { console.info(`three-drape: rebuilt torn ${g.spec.name}`); g.reset(); }
+  }
+}
+
+// Local bone transforms and the character's placement, per character.
+function snapshotPose(chars) {
+  const snap = new Map();
+  for (const ch of chars) {
+    if (ch.disposed) continue;
+    const bones = ch.rig.bones, q = new Float32Array(bones.length * 7);
+    bones.forEach((b, i) => { b.quaternion.toArray(q, i * 7); b.position.toArray(q, i * 7 + 4); });
+    snap.set(ch, { q, pos: ch.group.position.clone(), rot: ch.group.quaternion.clone() });
+  }
+  return snap;
+}
+function applyPose(snap) {
+  for (const [ch, s] of snap) {
+    if (ch.disposed) continue;
+    ch.rig.bones.forEach((b, i) => { b.quaternion.fromArray(s.q, i * 7); b.position.fromArray(s.q, i * 7 + 4); });
+    ch.group.position.copy(s.pos); ch.group.quaternion.copy(s.rot);
+    ch.group.updateMatrixWorld(true);
   }
 }
 
@@ -115,7 +184,7 @@ export class DrapeGarment {
     this.pins = [];
     for (let i = 0; i < spec.pinRows * spec.cols; i++) {
       p.fromArray(this.bind, i * 3);
-      const w = nearestWeights(src, p);
+      const w = rigidWeights(ch.body?.skeleton?.bones, nearestWeights(src, p), spec.pinBones);
       const bp = p.clone(); if (src.charToBindWorld) bp.applyMatrix4(src.charToBindWorld);
       this.pins.push({ i, bindPos: bp, si: w.si, sw: w.sw });
     }
@@ -166,11 +235,15 @@ export class DrapeGarment {
     }
     this.mesh.geometry.attributes.position.needsUpdate = true;
     const token = (this._token = (this._token || 0) + 1);
-    const cloth = await this.world.drape.addCloth(this.mesh, {
+    const sim = await this.world.simFor(ch);
+    if (!sim || this.disposed || token !== this._token) return;
+    const cloth = await sim.drape.addCloth(this.mesh, {
       pin: this.pins.map((pp) => pp.i), material: this.spec.material, start: { positions: start },
     });
-    if (this.disposed || token !== this._token) { this.world.drape.removeCloth(cloth); return; }
+    if (this.disposed || token !== this._token || sim.dead) { if (!sim.dead) sim.drape.removeCloth(cloth); return; }
+    this.sim = sim;
     this.cloth = cloth;
+    sim.drape.placeColliders();
     this.world.garments.add(this);
     this.mesh.visible = true;
   }
@@ -213,7 +286,8 @@ export class DrapeGarment {
 
   _release() {
     this.world.garments.delete(this);
-    if (this.cloth) { this.world.drape.removeCloth(this.cloth); this.cloth = null; }
+    if (this.cloth && this.sim && !this.sim.dead) this.sim.drape.removeCloth(this.cloth);
+    this.cloth = null;
   }
 
   dispose() {
