@@ -477,9 +477,9 @@ export async function wearClothes(body, names, opts = {}) {
   body.hiddenBy = [...want.values()].map((e) => e.name);
   // shoes with soles or heels reach below the bare foot (which stands at y = 0): lift the body by that
   const shoes = body.proxies['clothes-shoes'];
-  let lift = 0;
-  if (shoes) { const P = shoes.geometry.attributes.position; let lo = Infinity; for (let i = 0; i < P.count; i++) lo = Math.min(lo, P.getY(i)); lift = Math.max(0, -lo); }
-  body.footLift = Math.min(lift, 0.25);
+  let sole = 0;
+  if (shoes) { const P = shoes.geometry.attributes.position; let lo = Infinity; for (let i = 0; i < P.count; i++) lo = Math.min(lo, P.getY(i)); sole = Math.max(0, -lo); }
+  body.footLift = Math.min(sole, 0.25);
   // layering: every MakeHuman garment is fitted at the same depth, so a shirt and trousers meet
   // in the same surface and fight (dark "tears"). Lift the outer one a little: an untucked top
   // over the bottom, a bottom over a tucked top; a dress or suit over nothing else.
