@@ -6,6 +6,7 @@
 // The result looks like an imported GLB to the rest of the app (see io/glb.js setupImported),
 // so garments, cloth, ragdoll and locomotion work on it unchanged.
 import * as THREE from 'three';
+import { makeHairDynamics } from './hairdyn.js';
 import { resolve, defaultHeight, clamp } from './params.js';
 import { makeMHSkinMaterial, makeMHEyeMaterial, makeProxyMaterial } from '../materials/mhskin.js';
 import { decodeFace, faceShapes, splitHead, proxyShapes, FaceRig } from '../face/face.js';
@@ -397,6 +398,7 @@ export function loadProxy(A, cat, name) {
 export async function attachProxy(body, cat, name, opts = {}) {
   const old = body.proxies[cat];
   if (old) { old.removeFromParent(); old.geometry.dispose(); old.material.dispose?.(); body.extras = body.extras.filter((m) => m !== old); if (body.face) body.face.meshes = body.face.meshes.filter((m) => m !== old); delete body.proxies[cat]; }
+  if (cat === 'hair' && body.hairDyn) { body.hairDyn.dispose(); body.hairDyn = null; }
   if (!name || name === 'none') return null;
   const { pos, remap, A } = body.mh;
   const assetCat = opts.assetCat || cat;
@@ -447,6 +449,7 @@ export async function attachProxy(body, cat, name, opts = {}) {
   m.bind(body.skeleton, body.mh.bindMatrix);
   body.mesh.add(m);
   body.proxies[cat] = m; body.extras.push(m);
+  if (cat === 'hair' && !opts.rigid) body.hairDyn = makeHairDynamics(body, m);
   if (body.face && body.mh.shapes) body.face.meshes.push(m);
   return m;
 }
@@ -472,6 +475,11 @@ export async function wearClothes(body, names, opts = {}) {
   const tints = opts.tints || {};
   await Promise.all([...want.values()].map((e) => attachProxy(body, 'clothes-' + e.slot, e.name, { tint: tints[e.slot] || tints[e.name], zdepth: e.zdepth, assetCat: 'clothes' })));
   body.hiddenBy = [...want.values()].map((e) => e.name);
+  // shoes with soles or heels reach below the bare foot (which stands at y = 0): lift the body by that
+  const shoes = body.proxies['clothes-shoes'];
+  let lift = 0;
+  if (shoes) { const P = shoes.geometry.attributes.position; let lo = Infinity; for (let i = 0; i < P.count; i++) lo = Math.min(lo, P.getY(i)); lift = Math.max(0, -lo); }
+  body.footLift = Math.min(lift, 0.25);
   // layering: every MakeHuman garment is fitted at the same depth, so a shirt and trousers meet
   // in the same surface and fight (dark "tears"). Lift the outer one a little: an untucked top
   // over the bottom, a bottom over a tucked top; a dress or suit over nothing else.

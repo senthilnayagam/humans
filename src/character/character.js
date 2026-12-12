@@ -202,6 +202,7 @@ export class Character {
           if (ps.root.lie) { const hips = rig.bone('Hips'); const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2 * w); for (const [b, d] of this.deltas) d.premultiply(q); root.z -= hy * 0.6 * w; }
         }
       }
+      if (this.body.footLift) { root = root.clone(); root.y += this.body.footLift; }
       if (this.ragdoll && this.ragdollBlend > 0) this.ragdoll.blendInto(this.deltas, root, this.ragdollBlend);
       rig.jointPositions(this.deltas, root, this.joints);
       this.rootOffset = root;
@@ -212,6 +213,7 @@ export class Character {
     rig.apply(this.deltas, this.rootOffset);
     if (this.body.face) { this.body.face.update(dt); this.body.face.applyBones(); }
     this.group.updateMatrixWorld(true);
+    this.body.hairDyn?.update(dt);
     this._updateColliders();
     this._trackVelocity(dt);
   }
@@ -263,7 +265,7 @@ export class Character {
       r.blendRoot.sub(d);
     }
     this.ragdollBlend = 1;
-    this.springs.reset();
+    this.springs.reset(); this.body.hairDyn?.reset();
   }
   get isRagdoll() { return !!(this.ragdoll && this.ragdoll.active); }
 
