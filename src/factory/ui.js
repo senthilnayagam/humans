@@ -8,6 +8,7 @@ import { EXPRESSIONS } from '../face/arkit.js';
 import { clothesCatalog, MH_HAIR } from '../body/mhbody.js';
 import { HAIR } from '../clothes/outfits.js';
 import { defaultHeight } from '../body/params.js';
+import { Crowd, CROWDS, MIXES } from './crowd.js';
 
 const css = `
 #fx{position:fixed;left:10px;top:52px;width:360px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:rgba(24,24,28,.94);color:#e9e7e2;font:12px/1.4 system-ui,sans-serif;border-radius:8px;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.3)}
@@ -19,12 +20,12 @@ const css = `
 #fx .note{color:#aab;font-size:11px;margin:4px 0} #fx .slot{margin:6px 0} #fx .slot h4{margin:6px 0 3px;font-size:11px;text-transform:uppercase;color:#99a;letter-spacing:.05em}
 #fx .grid{display:flex;flex-wrap:wrap;gap:4px} #fx .it{width:62px;cursor:pointer;text-align:center;font-size:9px;color:#ccd;border:2px solid transparent;border-radius:4px;overflow:hidden}
 #fx .it img{width:58px;height:58px;display:block;margin:auto;background:#222} #fx .it.on{border-color:#7c8cff} #fx input[type=text],#fx input[type=password],#fx select{background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:3px 5px}
-#fx label{display:flex;align-items:center;gap:6px;margin:3px 0} #fx .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px} #fx .grid2 label{justify-content:space-between} #fx .grid2 select{max-width:110px} #fx .slot .grid2{grid-template-columns:1fr} #fx .slot .grid2 select{flex:1;max-width:none} #fx .pkrow{display:flex;align-items:center;gap:6px;margin:3px 0} #fx .pkl{width:70px;color:#ccd;text-transform:capitalize} #fx button.pk{flex:1;display:flex;align-items:center;gap:6px;background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:2px 6px 2px 2px;cursor:pointer;min-width:0;text-align:left} #fx button.pk:hover{border-color:#7c8cff} #fx .pkt{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} #fx .pkc{color:#888} #fx .sw{width:30px;height:30px;border-radius:3px;background:#222 center/cover no-repeat;flex:none;display:flex;align-items:center;justify-content:center;color:#777} #fx .sw.eye,#fx .swb.eye{background-size:300%;background-position:81% 19%;background-repeat:no-repeat} #fx .swb.eye{height:72px;width:72px;border-radius:50%} #fx .it{overflow:hidden} #fx .pkpop{background:#1b1b20;border:1px solid #4a4a58;border-radius:6px;padding:6px;margin:2px 0 6px;max-height:300px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.4)} #fx .pkpop .pkf{width:100%;box-sizing:border-box;margin-bottom:6px} #fx .pkpop .it{width:76px} #fx .pkpop .it img{width:72px;height:72px} #fx .swb{width:72px;height:40px;margin:auto;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#888} #fx input[type=color]{width:26px;height:22px;padding:0;border:0;background:none}`;
+#fx label{display:flex;align-items:center;gap:6px;margin:3px 0} #fx .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px} #fx .grid2 label{justify-content:space-between} #fx .grid2 select{max-width:110px} #fx .slot .grid2{grid-template-columns:1fr} #fx .slot .grid2 select{flex:1;max-width:none} #fx .cico{font-size:26px;line-height:44px;height:44px} #fx button[disabled]{opacity:.5} #fx .pkrow{display:flex;align-items:center;gap:6px;margin:3px 0} #fx .pkl{width:70px;color:#ccd;text-transform:capitalize} #fx button.pk{flex:1;display:flex;align-items:center;gap:6px;background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:2px 6px 2px 2px;cursor:pointer;min-width:0;text-align:left} #fx button.pk:hover{border-color:#7c8cff} #fx .pkt{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} #fx .pkc{color:#888} #fx .sw{width:30px;height:30px;border-radius:3px;background:#222 center/cover no-repeat;flex:none;display:flex;align-items:center;justify-content:center;color:#777} #fx .sw.eye,#fx .swb.eye{background-size:300%;background-position:81% 19%;background-repeat:no-repeat} #fx .swb.eye{height:72px;width:72px;border-radius:50%} #fx .it{overflow:hidden} #fx .pkpop{background:#1b1b20;border:1px solid #4a4a58;border-radius:6px;padding:6px;margin:2px 0 6px;max-height:300px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.4)} #fx .pkpop .pkf{width:100%;box-sizing:border-box;margin-bottom:6px} #fx .pkpop .it{width:76px} #fx .pkpop .it img{width:72px;height:72px} #fx .swb{width:72px;height:40px;margin:auto;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#888} #fx input[type=color]{width:26px;height:22px;padding:0;border:0;background:none}`;
 
 export function mountFactory(app) {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'fx';
-  el.innerHTML = `<header><b>Factory</b><span class="tabs"><button data-t="build" class="on">Builder</button><button data-t="char">Describe</button><button data-t="cost">Costume</button><button data-t="mot">Motion</button><button data-t="key">⚙</button></span><button class="g" id="fxMin">–</button></header><div class="body"></div>`;
+  el.innerHTML = `<header><b>Factory</b><span class="tabs"><button data-t="build" class="on">Builder</button><button data-t="char">Describe</button><button data-t="cost">Costume</button><button data-t="mot">Motion</button><button data-t="crowd">Crowd</button><button data-t="key">⚙</button></span><button class="g" id="fxMin">–</button></header><div class="body"></div>`;
   document.body.appendChild(el);
   el.querySelector('#fxMin').onclick = () => el.classList.toggle('min');
   const body = el.querySelector('.body');
@@ -50,6 +51,8 @@ export function mountFactory(app) {
   };
   const skinSwatch = (x) => { const a = [241, 211, 189], b = [62, 38, 26], t = Math.pow(x, 0.9); return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')})`; };
   document.addEventListener('click', () => el.querySelector('.pkpop')?.remove());
+  const crowd = new Crowd(app);
+  const cs = { kind: 'walk', count: CROWDS.walk.count, mix: CROWDS.walk.mix, seed: 7, uniform: { march: '#3d4a2c', school: '#25304d' } };
   const COST_SLOTS = ['suit', 'dress', 'top', 'bottom', 'shoes', 'hat', 'glasses', 'beard'];
   const bs = { gender: 'female', age: 30, look: 'south indian', skin: 'medium', build: 'average', height: 'average', hair: 'long', hairColor: 'black', eyes: 'brown', expression: 'neutral', name: '', wear: { top: 'toigo_basic_tucked_t-shirt', bottom: 'toigo_long_full_skirt', shoes: 'toigo_ballet_flats' }, tints: {} };
   function builderSpec() {
@@ -191,6 +194,30 @@ export function mountFactory(app) {
       body.querySelector('#fxStrip').onclick = () => apply([], {});
       body.querySelector('#fxSaveC').onclick = () => { const c = app.selected(); c && download({ wear: c.outfit.wear || [], tints: c.outfit.tints || {} }, 'costume.json'); };
       body.querySelector('#fxLoadC').onclick = () => upload((j) => apply(j.wear || [], j.tints || {}));
+    } else if (tab === 'crowd') {
+      const d = CROWDS[cs.kind];
+      const acts = { crossing: [['go', '🚦 Cross now']], march: [['halt', '✋ Halt'], ['fwd', '▶ Forward']], walk: [['halt', '✋ Stop'], ['fwd', '▶ Walk']], school: [['halt', '✋ Stop'], ['fwd', '▶ Walk']], stadium: [['goal', '⚽ Goal!'], ['up', '🙌 Everyone up'], ['down', '🪑 Sit down']], park: [] }[cs.kind] || [];
+      const uni = cs.kind === 'march' || cs.kind === 'school';
+      body.innerHTML = `<div class="note">Crowds are built on their own lot beside the stage, from light characters (MakeHuman clothes, no cloth simulation) so dozens can run at once. Building takes a moment per person.</div>
+        <div class="grid">${Object.entries(CROWDS).map(([k, c]) => `<div class="it ${k === cs.kind ? 'on' : ''}" data-crowd="${k}" title="${c.note}"><div class="cico">${{ walk: '🚶‍♀️🚶🚶‍♂️', crossing: '🚸', march: '🪖', school: '🎒', park: '🌳', stadium: '🏟️' }[k]}</div>${c.label}</div>`).join('')}</div>
+        <div class="note">${d.note}</div>
+        <label>People <input type="range" min="2" max="60" value="${cs.count}" data-c="count" style="flex:1"><b id="fxCN">${cs.count}</b></label>
+        <label>Who <select data-c="mix">${MIXES.map((m) => `<option ${m === cs.mix ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+        ${uni ? `<label>Uniform colour <input type="color" data-c="uniform" value="${cs.uniform[cs.kind]}"></label>` : ''}
+        <label>Variation <input type="number" data-c="seed" value="${cs.seed}" style="width:70px"> <button class="g" id="fxCSeed">🎲</button></label>
+        <div class="row"><button class="b" id="fxCGo" ${crowd.busy ? 'disabled' : ''}>${crowd.busy ? 'Building…' : '＋ Create crowd'}</button><button class="g" id="fxCClr">✕ Clear</button><button class="g" id="fxCView">👁 View</button></div>
+        ${crowd.active && crowd.kind === cs.kind && acts.length ? `<div class="row">${acts.map(([a, l]) => `<button class="g" data-act="${a}">${l}</button>`).join('')}</div>` : ''}
+        ${crowd.active ? `<div class="note">On the lot now: ${crowd.members.length} people, ${CROWDS[crowd.kind].label.toLowerCase()}.</div>` : ''}`;
+      body.querySelectorAll('[data-crowd]').forEach((x) => x.onclick = () => { cs.kind = x.dataset.crowd; cs.count = CROWDS[cs.kind].count; cs.mix = CROWDS[cs.kind].mix; render(); });
+      body.querySelectorAll('[data-c]').forEach((x) => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => {
+        const k = x.dataset.c; if (k === 'uniform') cs.uniform[cs.kind] = x.value; else cs[k] = k === 'mix' ? x.value : +x.value;
+        if (k === 'count') body.querySelector('#fxCN').textContent = x.value;
+      });
+      body.querySelector('#fxCSeed').onclick = () => { cs.seed = Math.random() * 1e5 | 0; render(); };
+      body.querySelector('#fxCGo').onclick = async () => { const p = crowd.create(cs.kind, { count: cs.count, mix: cs.mix, seed: cs.seed, uniform: cs.uniform[cs.kind] }); render(); try { await p; } catch (e) { status('crowd: ' + e.message); console.error(e); } render(); };
+      body.querySelector('#fxCClr').onclick = () => { crowd.clear(); status('crowd cleared'); render(); };
+      body.querySelector('#fxCView').onclick = () => crowd._view(crowd.kind || cs.kind);
+      body.querySelectorAll('[data-act]').forEach((x) => x.onclick = () => { const a = x.dataset.act; if (a === 'go') crowd.go(); else if (a === 'halt') crowd.halt(true); else if (a === 'fwd') crowd.halt(false); else if (a === 'goal') crowd.goal(); else if (a === 'up') crowd.stand(true); else if (a === 'down') crowd.stand(false); });
     } else if (tab === 'mot') {
       body.innerHTML = `<div class="note">Describe the action for the characters in the set (by number: character 1, 2…). ${store.key ? 'Claude writes the timeline and camera.' : 'Offline parser: walk, run, wave, dance, talk, poses, expressions.'}</div>
         <textarea id="fxMot" rows="4" placeholder="Character 1 walks to the centre, waves at character 2 and smiles. Character 2 turns, puts hands on hips and laughs. Slow push-in on character 1."></textarea>
@@ -224,5 +251,5 @@ export function mountFactory(app) {
   }
   el.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; render(); });
   render();
-  return { player, render, onSelect: () => { if (tab === 'cost') render(); }, builder: { state: bs, spec: builderSpec, randomize: randomizeBuilder } };
+  return { player, render, crowd, onSelect: () => { if (tab === 'cost') render(); }, builder: { state: bs, spec: builderSpec, randomize: randomizeBuilder } };
 }

@@ -85,10 +85,18 @@ export class MocapLayer {
     const v = loco.speed;
 
     // dancing replaces everything (eased in and out)
-    const wantDance = loco.dance ? 1 : 0;
-    this.danceW += clamp(wantDance - this.danceW, -dt * 2, dt * 2);
-    if (loco.dance && !this.dance) { this.dance = this.dances[(this.seed + Math.floor(this.time)) % this.dances.length]; this.danceT = 0; }
-    if (!loco.dance && this.danceW <= 0) this.dance = null;
+    // ...and so does an action clip (seated, cheering, clapping: loco.act = clip name). Switching
+    // from one full-body clip to another fades through the first one's weight going to zero.
+    const actClip = loco.act ? this.clips[loco.act] || null : null;
+    const want = actClip || (loco.dance ? 'dance' : null);
+    const matches = this.dance && (want === 'dance' ? this.dance.kind === 'dance' : this.dance === want);
+    const wantDance = want && (matches || !this.dance) ? 1 : 0;
+    this.danceW += clamp(wantDance - this.danceW, -dt * (loco.actFade || 2), dt * (loco.actFade || 2));
+    if (want && !this.dance) {
+      this.dance = want === 'dance' ? this.dances[(this.seed + Math.floor(this.time)) % this.dances.length] : want;
+      this.danceT = want === 'dance' ? 0 : (loco.actPhase ?? (this.seed * 0.618) % 1) * this.dance.duration; // crowds out of sync
+    }
+    if (this.dance && !matches && this.danceW <= 0) this.dance = null;
     const dW = smooth(clamp(this.danceW, 0, 1));
     if (this.dance) { this.danceT += dt; this._add(this.dance, this.danceT / this.dance.duration, dW, root); }
 

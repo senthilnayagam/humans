@@ -39,6 +39,11 @@ export class Character {
   }
 
   setState(s) { this.state = s; this.loco.setState(s); }
+  // play an action clip (sit_idle, sit_clap, sit_cheer, sit_talk, cheer…); null returns to locomotion
+  setAct(name, { phase, fade } = {}) {
+    this.loco.act = name || null; this.loco.actPhase = phase; this.loco.actFade = fade;
+    if (name) { this.path = { type: 'still' }; this.setState('idle'); }
+  }
 
   // Hold a keyframe pose (name from POSES or a pose spec); null releases it.
   setPose(p, fade = 0.4) {
@@ -86,6 +91,27 @@ export class Character {
         p.onArrive?.();
       } else {
         const dir = _v2.copy(to).normalize(); this._avoid(dir);
+        const want = Math.atan2(dir.x, dir.z);
+        let dh = want - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+        const maxTurn = (2.6 - Math.min(1.2, v * 0.3)) * dt;
+        this.heading += Math.max(-maxTurn, Math.min(maxTurn, dh * Math.min(1, dt * 4)));
+      }
+    }
+    if (p.type === 'steer') {
+      // follow a moving target (crowd formations): speed matches the slot's travel speed, plus
+      // catch-up when behind and slow-down when ahead; the body faces the travel direction
+      const pos = this.group.position;
+      const to = _v.set(p.target.x - pos.x, 0, p.target.z - pos.z), dist = to.length();
+      const tdir = p.dir || null;
+      const ahead = tdir ? to.x * tdir.x + to.z * tdir.z : dist;
+      const base = p.speed ?? this.loco.walkSpeed;
+      let sp = base + Math.max(-base * 0.7, Math.min(base * 0.6, ahead * (p.gain ?? 0.9)));
+      if (!tdir && dist < 0.15) sp = 0;
+      this.loco.targetSpeed = Math.max(0, sp);
+      const dir = _v2.copy(to);
+      if (tdir) dir.multiplyScalar(1.4).addScaledVector(tdir, 1); // aim at the slot, lean along the route
+      if (dir.lengthSq() > 1e-8 && (tdir || dist > 0.3)) {
+        dir.normalize(); if (!p.noAvoid) this._avoid(dir);
         const want = Math.atan2(dir.x, dir.z);
         let dh = want - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
         const maxTurn = (2.6 - Math.min(1.2, v * 0.3)) * dt;

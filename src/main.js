@@ -43,16 +43,16 @@ function onHit(ch, ball, bone) {
   setTimeout(() => ch.recover(), 3500 + Math.random() * 1500);
 }
 
-async function spawn(preset, user = {}, outfit = null, slot = chars.length, attach = true) {
+async function spawn(preset, user = {}, outfit = null, slot = chars.length, attach = true, opts = {}) {
   const u = { ...PRESETS[preset], ...user, preset };
   setStatus('building ' + preset + '…');
   const t0 = performance.now();
   let ch, tris;
   if (settings.body === 'realistic') {
-    const { body, P } = await buildMHBody({ ...u, subdiv: settings.quality === 'fast' ? 0 : 1 });
+    const { body, P } = await buildMHBody({ ...u, subdiv: settings.quality === 'fast' || opts.lite ? 0 : 1 });
     ch = new Character({ body, P, colliders: [], user: u, seed: slot + 1, source: 'mh' });
     setupImported(ch);
-    if (drapeWorld) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, body.collider); }
+    if (drapeWorld && !opts.lite) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, body.collider); }
     tris = body.main.geometry.index.count / 3;
   } else {
     const [data, coarse] = await Promise.all([buildBody(u, VOX[settings.quality]), drapeWorld ? buildBody(u, 0.016) : null]);
@@ -65,7 +65,7 @@ async function spawn(preset, user = {}, outfit = null, slot = chars.length, atta
   ch.onHit = onHit;
   ch.setMocap(await clipsReady, settings.anim === 'mocap');
   ch.dressUp(outfit || { ...OUTFITS[preset] });
-  if (attach) ch.attach(scene, pw);
+  if (attach) ch.attach(scene, opts.lite ? null : pw);
   ch.stats = { tris, ms: Math.round(performance.now() - t0) };
   setStatus(`${preset}: ${ch.stats.tris.toLocaleString()} tris, built in ${ch.stats.ms} ms`);
   return ch;
@@ -385,12 +385,21 @@ async function spawnFromSpec(preset, user, outfit, replace) {
   select(ch); updateHelpers();
   return ch;
 }
-const factory = mountFactory({ chars, camera, controls, setStatus, selected: () => selected, spawnFromSpec,
+// crowd members: coarse body, MakeHuman clothes only (no cloth simulation), no ragdoll
+async function spawnLite({ preset, user, outfit, expression }, slot) {
+  const prevBody = settings.body; settings.body = 'realistic';
+  try {
+    const ch = await spawn(preset, user, outfit, 1000 + slot, false, { lite: true });
+    await ch.dressed; ch.body.face?.setExpression(expression);
+    return ch;
+  } finally { settings.body = prevBody; }
+}
+const factory = mountFactory({ chars, camera, controls, setStatus, selected: () => selected, spawnFromSpec, spawnLite, scene, sun,
   setLayoutFree: () => { settings.layout = 'scene'; } });
 window.__factory = factory;
-window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); drapeWorld?.step(1 / 60); } };
+window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { factory.crowd.update(1 / 60); for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); drapeWorld?.step(1 / 60); } };
 // awaits each cloth step (the WebGPU solver is asynchronous): for tests and captures
-window.__advanceAsync = async (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); await drapeWorld?.step(1 / 60); } };
+window.__advanceAsync = async (sec) => { for (let t = 0; t < sec; t += 1 / 60) { factory.crowd.update(1 / 60); for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); await drapeWorld?.step(1 / 60); } };
 window.__drape = () => drapeWorld;
 window.__render = () => { const r = drapeWorld?.showResolved(); renderer.render(scene, camera); r?.(); };
 window.__settings = settings;
@@ -401,6 +410,7 @@ renderer.setAnimationLoop(() => {
   if (settings.slowmo) dt *= 0.25;
   if (q.get('freeze') === null) {
     factory.player.update(dt);
+    factory.crowd.update(dt);
     for (const ch of chars) ch.update(dt);
     separateCharacters(chars);
     pw.step(dt);
