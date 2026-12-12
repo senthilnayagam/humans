@@ -10,7 +10,7 @@ import { clothesCatalog, MH_HAIR } from '../body/mhbody.js';
 import { HAIR } from '../clothes/outfits.js';
 import { defaultHeight } from '../body/params.js';
 import { Crowd, CROWDS, MIXES } from './crowd.js';
-import { RESOLUTIONS, download } from './shot.js';
+import { RESOLUTIONS, CAMERA_PATHS, download } from './shot.js';
 
 const css = `
 #fx{position:fixed;left:10px;top:52px;width:360px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:rgba(24,24,28,.94);color:#e9e7e2;font:12px/1.4 system-ui,sans-serif;border-radius:8px;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.3)}
@@ -55,6 +55,7 @@ export function mountFactory(app) {
   document.addEventListener('click', () => el.querySelector('.pkpop')?.remove());
   const crowd = new Crowd(app);
   let watchT = 0;
+  const cp = { kind: 'flythrough', subject: 'stage', dur: 6, replace: false };
   const watchPlay = () => { clearInterval(watchT); watchT = setInterval(() => { const sh = api.shot; if (tab !== 'shot' || !sh) return clearInterval(watchT); const T = el.querySelector('#fxShT'); if (T) { T.value = sh.t; el.querySelector('#fxShTv').textContent = sh.t.toFixed(2) + 's'; } if (!sh.playing) { clearInterval(watchT); render(); } }, 100); };
   const cs = { kind: 'walk', count: CROWDS.walk.count, mix: CROWDS.walk.mix, seed: 7, uniform: { march: '#3d4a2c', school: '#25304d' } };
   const COST_SLOTS = ['suit', 'dress', 'top', 'bottom', 'shoes', 'hat', 'glasses', 'beard'];
@@ -214,6 +215,11 @@ export function mountFactory(app) {
         <div class="slot"><h4>Camera marks</h4>
           ${sh.marks.length ? sh.marks.map((m, i) => `<div class="mk" data-i="${i}"><input type="number" step="0.1" min="0" value="${m.t}" data-m="t" title="time (s)"><input type="text" value="${m.name}" data-m="name">${msel(m.move, 'data-m="move" title="how the camera gets here from the previous mark"')}${fsel(m.follow, 'data-m="follow"')}<button class="g" data-mk="go" title="look through it">👁</button><button class="g" data-mk="set" title="replace with the current view">⟲</button><button class="g" data-mk="del">✕</button></div>`).join('') : '<div class="note">No marks yet: frame a view with the mouse, set the time, and add it.</div>'}
           <div class="row">${fsel('', 'id="fxShF"')}${msel('ease', 'id="fxShM"')}<button class="b" id="fxShAdd">＋ Mark this view at ${sh.t.toFixed(1)}s</button></div></div>
+        <div class="slot"><h4>Camera path</h4>
+          <label>Move <select id="fxCpK">${Object.entries(CAMERA_PATHS).map(([k, l]) => `<option value="${k}" ${k === cp.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>Around <select id="fxCpS">${[['stage', 'everyone (fixed)'], ...app.chars.map((c, i) => [String(i), c.user.name || c.user.preset || 'char ' + (i + 1)]), ...(crowd.active ? [['crowd', 'the crowd']] : [])].map(([k, l]) => `<option value="${k}" ${String(cp.subject) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <div class="row"><label>For <input type="number" id="fxCpD" min="1" max="120" step="0.5" value="${cp.dur}" style="width:52px">s from ${sh.t.toFixed(1)}s</label><label><input type="checkbox" id="fxCpR" ${cp.replace ? 'checked' : ''}> replace marks</label></div>
+          <div class="row"><button class="b" id="fxCpGo">🎥 Make camera path</button><button class="g" id="fxCpPrev" title="generate and play it">▶ Try it</button></div></div>
         ${crowdActs.length || sh.events.length ? `<div class="slot"><h4>Crowd actions</h4>${sh.events.map((e, i) => `<div class="mk" data-e="${i}"><input type="number" step="0.1" min="0" value="${e.t}" data-ev="t">${e.crowd}<button class="g" data-evdel="${i}">✕</button></div>`).join('')}
           ${crowdActs.length ? `<div class="row"><select id="fxShA">${crowdActs.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="g" id="fxShAddA">＋ at ${sh.t.toFixed(1)}s</button></div>` : ''}</div>` : ''}
         <div class="row"><button class="b" id="fxShPlay">${sh.playing ? '■ Stop' : '▶ Preview'}</button><button class="g" id="fxShRe" title="rebuild everything from the shot, exactly as the command line will, then play">⟲ Rebuild & play</button></div>
@@ -244,6 +250,11 @@ export function mountFactory(app) {
         row.querySelector('[data-mk="set"]').onclick = () => { sh.marks.splice(i, 1); sh.addMark(m.t, { follow: m.follow, move: m.move, name: m.name }); render(); };
         row.querySelector('[data-mk="del"]').onclick = () => { sh.marks.splice(i, 1); render(); };
       });
+      const cpRead = () => { cp.kind = body.querySelector('#fxCpK').value; const v = body.querySelector('#fxCpS').value; cp.subject = v === 'stage' || v === 'crowd' ? v : +v; cp.dur = +body.querySelector('#fxCpD').value || 6; cp.replace = body.querySelector('#fxCpR').checked; };
+      ['#fxCpK', '#fxCpS', '#fxCpD', '#fxCpR'].forEach((q) => body.querySelector(q).onchange = cpRead);
+      const makePath = () => { cpRead(); const t0 = cp.replace ? 0 : +sh.t.toFixed(2); const n = sh.cameraPath(cp.kind, { subject: cp.subject, t0, dur: cp.dur, replace: cp.replace }); status(`camera path: ${cp.kind}, ${n} marks from ${t0}s for ${cp.dur}s`); return t0; };
+      body.querySelector('#fxCpGo').onclick = () => { try { makePath(); } catch (e) { status(e.message); } render(); };
+      body.querySelector('#fxCpPrev').onclick = () => { try { const t0 = makePath(); sh.start(); sh.t = t0; } catch (e) { status(e.message); } render(); watchPlay(); };
       body.querySelectorAll('[data-ev]').forEach((x) => x.onchange = () => { sh.events[+x.closest('[data-e]').dataset.e].t = +x.value; sh.events.sort((a, b) => a.t - b.t); render(); });
       body.querySelectorAll('[data-evdel]').forEach((x) => x.onclick = () => { sh.events.splice(+x.dataset.evdel, 1); render(); });
       body.querySelector('#fxShAddA')?.addEventListener('click', () => { sh.events.push({ t: +sh.t.toFixed(2), crowd: body.querySelector('#fxShA').value }); sh.events.sort((a, b) => a.t - b.t); render(); });

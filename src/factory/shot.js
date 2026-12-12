@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 
 export const SHOT_VERSION = 1;
+export const CAMERA_PATHS = { flythrough: 'Flythrough: skim in low, pass over, fly on', 'fly-by': 'Fly-by: sweep past, turning to keep it in view', orbit: 'Orbit: a full circle around', 'half orbit': 'Half orbit: 180° around', 'spiral down': 'Spiral down: from bird\'s-eye to eye level', 'dolly in': 'Dolly in: push towards the subject', 'dolly out': 'Dolly out: pull back to reveal', 'crane up': 'Crane up: rise high, keep it framed', tracking: 'Tracking: side-on, moving with it', pan: 'Pan: stay put, sweep across' };
 export const RESOLUTIONS = { '1280×720': [1280, 720], '1920×1080': [1920, 1080], '2560×1440': [2560, 1440], '3840×2160': [3840, 2160], '1080×1920 (vertical)': [1080, 1920], '1080×1080': [1080, 1080] };
 
 // Vector3 <-> plain arrays, recursively (paths hold vectors)
@@ -142,6 +143,84 @@ export class Shot {
     if (Math.abs(camera.fov - c.fov) > 1e-3) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
     controls.update();
     return true;
+  }
+
+  // ---------------------------------------------------------------- camera path presets
+  // Generate marks for a whole move around a subject: a character (index; the camera rides with
+  // them), 'crowd' (rides with the crowd) or 'stage' (fixed, around everyone). Starts at t0 and lasts
+  // dur seconds. Starts from the current viewing direction so the move continues the framing.
+  cameraPath(kind, { subject = 'stage', t0 = 0, dur = 6, replace = false } = {}) {
+    const { chars, factory, camera, controls } = this.app;
+    const follow = subject === 'stage' ? null : subject;
+    // subject centre (floor) and size
+    const pts = subject === 'crowd' ? factory.crowd.members.map((m) => m.group.position) : typeof subject === 'number' ? [chars[subject]?.group.position].filter(Boolean) : [...chars.map((c) => c.group.position), ...factory.crowd.members.map((m) => m.group.position)];
+    const c = new THREE.Vector3(); pts.forEach((p) => c.add(p)); if (pts.length) c.multiplyScalar(1 / pts.length); c.y = 0;
+    const spread = pts.reduce((a, p) => Math.max(a, Math.hypot(p.x - c.x, p.z - c.z)), 0);
+    const h = typeof subject === 'number' ? (chars[subject]?.P.H || 1.7) : 1.7;
+    const R = Math.max(typeof subject === 'number' ? 3.2 : 4, spread * 1.6 + 2.5), look = h * 0.62;
+    const anchor = follow !== null ? this._anchor(follow) : new THREE.Vector3(); // marks are stored relative to this
+    const rel = (v) => v.clone().sub(anchor);
+    // current azimuth of the camera around the subject, so the move starts from the present view
+    const az0 = Math.atan2(camera.position.x - c.x, camera.position.z - c.z);
+    const at = (az, r, y, ty = look) => ({ pos: new THREE.Vector3(c.x + Math.sin(az) * r, y, c.z + Math.cos(az) * r), target: new THREE.Vector3(c.x, ty, c.z) });
+    const keys = [];
+    const push = (u, k, move = 'linear') => keys.push({ t: t0 + u * dur, ...k, move });
+    switch (kind) {
+      case 'orbit': case 'half orbit': {
+        const span = kind === 'orbit' ? Math.PI * 2 : Math.PI, n = kind === 'orbit' ? 12 : 6;
+        for (let i = 0; i <= n; i++) push(i / n, at(az0 + (span * i) / n, R, h * 0.95 + 0.6));
+        break;
+      }
+      case 'spiral down': { // bird's-eye, spiralling down to eye level
+        const n = 8;
+        for (let i = 0; i <= n; i++) { const u = i / n; push(u, at(az0 + u * Math.PI * 1.25, R * (1.5 - 0.6 * u), 2 + (1 - u) * Math.max(8, R * 1.8), look * (0.6 + 0.4 * u))); }
+        break;
+      }
+      case 'flythrough': case 'fly-by': { // skim in low from far away, pass right over the subject, climb away beyond (fly-by: keep looking at it)
+        const dir = new THREE.Vector3(c.x - camera.position.x, 0, c.z - camera.position.z).normalize();
+        if (!Number.isFinite(dir.x) || dir.lengthSq() < 0.5) dir.set(0, 0, -1);
+        const side = new THREE.Vector3(dir.z, 0, -dir.x), L = R * 2.2;
+        const prof = [[-1, 2.6, 0.35], [-0.55, 1.6, 0.25], [-0.15, 2.2, 0.1], [0.2, 3.2, -0.1], [0.6, 4.6, -0.25], [1, 6.5, -0.3]];
+        prof.forEach(([s, y, sd], i) => {
+          const p = c.clone().addScaledVector(dir, s * L).addScaledVector(side, sd * R); p.y = y;
+          const tgt = c.clone().addScaledVector(dir, s * L + L * 0.45).setY(look * 0.8); // look ahead along the path, towards the subject
+          const sub = new THREE.Vector3(c.x, look, c.z);
+          if (kind === 'fly-by') tgt.copy(sub).addScaledVector(dir, (s < 0 ? 0.6 : -0.2) * R * 0.3);
+          else if (s > -0.3 && s < 0.4) tgt.lerp(sub, 0.7);
+          push(i / (prof.length - 1), { pos: p, target: tgt });
+        });
+        break;
+      }
+      case 'dolly in': case 'dolly out': {
+        const far = at(az0, R * 1.9, h * 0.9 + 0.5), near = at(az0, R * 0.55, h * 0.85);
+        const [a, b] = kind === 'dolly in' ? [far, near] : [near, far];
+        push(0, a, 'ease'); push(1, b, 'ease');
+        break;
+      }
+      case 'crane up': { // from eye level up high, keeping the subject framed (a reveal)
+        push(0, at(az0, R * 0.8, 1.2, look), 'ease'); push(1, at(az0, R * 1.3, Math.max(6, R * 1.4), look * 0.4), 'ease');
+        break;
+      }
+      case 'tracking': { // side-on, moving with the subject (rides with a character or the crowd)
+        const k = at(az0, R * 0.9, h * 0.8 + 0.3);
+        push(0, k, 'ease'); push(1, k, 'linear');
+        break;
+      }
+      case 'pan': { // camera stays, sweeps across the subject
+        const p = camera.position.clone(), d = c.clone().setY(look);
+        const off = new THREE.Vector3(d.z - p.z, 0, -(d.x - p.x)).normalize().multiplyScalar(R * 0.8);
+        push(0, { pos: p, target: d.clone().sub(off) }, 'ease'); push(1, { pos: p, target: d.clone().add(off) }, 'ease');
+        break;
+      }
+      default: throw new Error('unknown camera path ' + kind);
+    }
+    if (replace) this.marks = [];
+    else this.marks = this.marks.filter((m) => m.t < t0 - 1e-3 || m.t > t0 + dur + 1e-3);
+    keys.forEach((k, i) => this.marks.push({ t: +k.t.toFixed(2), name: `${kind} ${i + 1}`, pos: rel(k.pos).toArray().map((x) => +x.toFixed(3)), target: rel(k.target).toArray().map((x) => +x.toFixed(3)), fov: +camera.fov.toFixed(1), move: i === 0 ? (this.marks.length ? 'ease' : 'ease') : k.move, follow }));
+    this.marks.sort((a, b) => a.t - b.t);
+    if (t0 + dur > this.render.duration) this.render.duration = Math.ceil(t0 + dur);
+    void controls;
+    return keys.length;
   }
 
   // ---------------------------------------------------------------- playback
