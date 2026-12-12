@@ -1,0 +1,14 @@
+humans
+Copyright 2026 Senthil Nayagam
+
+This project includes three-drape (https://github.com/serdarozturk/three-drape),
+Copyright 2026 Serdar Öztürk, licensed under the Apache License, Version 2.0.
+It is vendored unmodified in src/vendor/three-drape/, with its LICENSE and NOTICE.
+
+three-drape is derived from NeDO, the reference implementation of the Neural Deformable
+Optimizer (https://github.com/zhojyu/nedo), licensed under the Apache License, Version 2.0,
+Copyright Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin and Anka He Chen.
+
+public/nedo-48.bin is the width-48 network distributed with three-drape (trained with NeDO's
+training code and data). The NeDO checkpoint was trained on data from HOOD, ContourCraft and
+VTO-Dataset; check the terms of those sources before commercial use.

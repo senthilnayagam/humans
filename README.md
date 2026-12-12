@@ -35,7 +35,7 @@ three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layo
 | Animation | `src/anim/locomotion.js` | Procedural idle, walk and run with heel-strike/toe-off foot roll, plus two-bone leg IK so the feet stay planted. |
 | Garments | `src/clothes/garments.js` | A region field clips the body mesh along a clean hem. The shell is offset, relaxed so it bridges hollows, given a hem rim, and skinned with the body weights. Covered body faces are hidden. |
 | Fabric | `src/clothes/fabric.js` | Procedural denim, jersey, fleece, canvas and hair textures, triplanar in bind space. |
-| Cloth | `src/physics/cloth.js` | PBD skirts, dress skirts, long hair and ponytail. Pins are CPU-skinned. Collides with body capsules, the ground, boxes and balls. Has wind. |
+| Cloth | `src/physics/drape.js`, `src/physics/cloth.js` | Skirts, dress skirts and long hair run on [three-drape](https://github.com/serdarozturk/three-drape), a WebGPU port of the learned cloth solver NeDO (see Credits). Pins follow the skin; each character's coarse, invisible body copy is the collider, with the ground, the blocks and thrown balls. Browsers without WebGPU (or `?cloth=pbd`) fall back to the position-based solver in `cloth.js`, which also runs the ponytail. |
 | Ragdoll | `src/physics/ragdoll.js` | cannon-es sphere-chain capsules. Joints use cone-twist limits, with an added hinge on knees and elbows. It starts from the current pose and velocities and blends back to animation. |
 | World | `src/physics/world.js` | Ground, crates, steps, a ramp, balls, and kinematic body proxies so balls hit characters while they animate. |
 | Springs | `src/physics/springs.js` | VRM-style jiggle, simulated in world space. |
@@ -49,5 +49,28 @@ Mixamo characters and other Mixamo-named GLBs work the same way.
 ## Known limits
 - Procedural faces are stylised, because the 4.5–7.5 mm voxels are coarse for lips and eyelids. Use a GLB for close-up realism.
 - The body is about 150–200k triangles per adult at *normal* quality. *fast* gives about 80k.
-- Cloth has no self-collision. Exported GLBs leave out the simulated cloth and hair.
+- Cloth has no self-collision (three-drape can do it, but it roughly doubles the cost on moving garments, so it is off), and separate garments don't collide with each other. Exported GLBs leave out the simulated cloth and hair.
+- three-drape needs WebGPU (recent Chrome, Edge and Safari). Its cost grows with simulated vertices: three garments are about 1 200 vertices.
 - On imported GLBs, body faces under clothes aren't hidden, so very tight garments can poke through.
+
+## Credits
+
+- **Cloth simulation:** [three-drape](https://github.com/serdarozturk/three-drape) by Serdar Öztürk
+  (Apache-2.0), vendored unmodified in `src/vendor/three-drape/` with its `LICENSE` and `NOTICE`,
+  and its width-48 network `public/nedo-48.bin`.
+- three-drape is derived from **NeDO, the Neural Deformable Optimizer**
+  ([code](https://github.com/zhojyu/nedo), [paper](https://zhoujingyu.com/nedo.pdf)) by Jingyu
+  Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin and Anka He Chen (Apache-2.0). If you use this in
+  research, cite their work:
+
+  ```bibtex
+  @misc{zhou2026nedo,
+    author = {Zhou, Jingyu and Zhou, Chenyang and Cao, Junjie and Macklin, Miles and Chen, Anka He},
+    title = {{Neural Deformable Optimizer}},
+    year = {2026},
+    url = {https://zhoujingyu.com/nedo.pdf},
+  }
+  ```
+- The network weights were trained on data from HOOD, ContourCraft and VTO-Dataset, whose terms
+  differ from the code's; check them before commercial use. See `NOTICE`.
+
