@@ -84,13 +84,15 @@ function top(L, o) {
   const uA = L.upperArm, fA = L.foreArm;
   const sleeveS = o.sleeve <= 1 ? o.sleeve * uA : uA + (o.sleeve - 1) * fA;
   const armR = (o.armhole ? 0.045 * o.armhole : 0.09) * H;
-  return (p) => {
+  return (p, i) => {
     let c = hemY - p.y;                                             // above hem
     c = Math.max(c, p.y - Math.min(L.chinY - 0.01 * H, L.neck.y + 0.035 * H)); // stay below the jaw
     // neck hole (ellipse, scooped lower in front)
     const dx = (p.x - neckC.x) / (neckR * 1.25), dy = (p.y - neckC.y) / (neckR * (p.z > neckC.z ? 1.0 + o.neck * 0.25 : 0.8)), dz = (p.z - neckC.z) / (neckR * 1.4);
     c = Math.max(c, (1 - Math.sqrt(dx * dx + dy * dy + dz * dz)) * neckR);
-    for (const S of ['Left', 'Right']) c = Math.max(c, limbBeyond(p, L.arm[S], sleeveS, armR));
+    // sleeve ends cut only arm vertices when the body says which they are: in an A-posed bind pose
+    // (MakeHuman) the forearms hang next to the waist and would punch holes in its sides
+    if (!L.armMask || L.armMask[i]) for (const S of ['Left', 'Right']) c = Math.max(c, limbBeyond(p, L.arm[S], sleeveS, armR));
     if (o.bra) c = Math.max(c, p.y - (L.shoulderY - 0.02 * H));
     return c;
   };
@@ -173,7 +175,7 @@ export function buildGarmentGeometry(src, regionFn, spec, H) {
   const { pos, nor, index, nV } = src;
   const val = new Float32Array(nV);
   const p = new THREE.Vector3();
-  for (let i = 0; i < nV; i++) { p.fromArray(pos, i * 3); val[i] = regionFn(p); }
+  for (let i = 0; i < nV; i++) { p.fromArray(pos, i * 3); val[i] = regionFn(p, i); }
 
   const P = [], N = [], SI = [], SW = [], V0 = [];
   const map = new Int32Array(nV).fill(-1);
@@ -291,6 +293,11 @@ export function makeGarment(character, type, opts = {}) {
   if (!spec) throw new Error('unknown garment ' + type);
   const L = character.landmarks || (character.landmarks = landmarks(character.rig, character.P));
   const src = character.bodySource || (character.bodySource = prepareBodySource(character.body.mesh));
+  if (character.body.isMH && !L.armMask) {
+    const arm = character.body.skeleton.bones.map((b) => /Arm|Hand/.test(b.name));
+    L.armMask = new Uint8Array(src.nV);
+    for (let i = 0; i < src.nV; i++) L.armMask[i] = arm[src.si[i * 4]] ? 1 : 0;
+  }
   const region = spec.region(L, opts);
   const built = buildGarmentGeometry(src, region, { ...spec, ...opts.spec }, character.P.H);
   if (!built) return null;
@@ -310,12 +317,14 @@ export function makeGarment(character, type, opts = {}) {
 
 // Remove body triangles fully hidden by opaque garments (avoids poke-through).
 export function hideCovered(character, margin) {
-  if (character.bodySource?.glb) return; // imported meshes keep their own topology
-  const body = character.body.mesh;
+  const src = character.bodySource;
+  if (src?.glb && !src.renderMap) return; // imported meshes keep their own topology
+  const map = src?.renderMap; // render vertex -> welded body-source vertex (MakeHuman bodies)
+  const body = map ? character.body.main : character.body.mesh;
   const g = body.geometry;
   if (!character._fullIndex) character._fullIndex = g.index.array.slice();
   const full = character._fullIndex;
-  const nV = g.attributes.position.count;
+  const nV = map ? src.nV : g.attributes.position.count;
   const H = character.P.H;
   const m = margin ?? 0.012 * H;
   const covered = new Uint8Array(nV);
@@ -324,7 +333,8 @@ export function hideCovered(character, margin) {
     if (!val || gm.userData.type.startsWith('hair')) continue;
     for (let i = 0; i < nV; i++) if (val[i] < -m) covered[i] = 1;
   }
+  const cov = map ? (i) => map[i] >= 0 && covered[map[i]] : (i) => covered[i];
   const keep = [];
-  for (let f = 0; f < full.length; f += 3) if (!(covered[full[f]] && covered[full[f + 1]] && covered[full[f + 2]])) keep.push(full[f], full[f + 1], full[f + 2]);
+  for (let f = 0; f < full.length; f += 3) if (!(cov(full[f]) && cov(full[f + 1]) && cov(full[f + 2]))) keep.push(full[f], full[f + 1], full[f + 2]);
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1));
 }
