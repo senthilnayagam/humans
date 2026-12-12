@@ -92,6 +92,55 @@ function layoutChar(ch, i, n) {
 
 function relayout() { chars.forEach((c, i) => layoutChar(c, i, chars.length)); }
 
+// ---------------------------------------------------------------- placing a new character
+// Clearance of a floor point from everyone else and from the props (metres; negative = inside).
+function clearance(x, z, skip) {
+  let d = Infinity;
+  for (const c of chars) if (c !== skip) d = Math.min(d, Math.hypot(c.group.position.x - x, c.group.position.z - z) - 0.8);
+  const q = new THREE.Quaternion(), v = new THREE.Vector3();
+  for (const b of pw.clothWorld.boxes || []) {
+    v.set(x - b.center.x, 0, z - b.center.z);
+    if (b.quat) v.applyQuaternion(q.copy(b.quat).invert());
+    const dx = Math.max(Math.abs(v.x) - b.half.x, 0), dz = Math.max(Math.abs(v.z) - b.half.z, 0);
+    const inside = Math.abs(v.x) < b.half.x && Math.abs(v.z) < b.half.z;
+    d = Math.min(d, (inside ? -Math.min(b.half.x - Math.abs(v.x), b.half.z - Math.abs(v.z)) : Math.hypot(dx, dz)) - 0.45);
+  }
+  return d;
+}
+// Put a newly added character where it touches nobody, leaving everyone else where they are.
+function placeNew(ch) {
+  const i = chars.indexOf(ch), n = chars.length;
+  ch.obstacles = pw.clothWorld.boxes; ch.others = chars;
+  if (settings.layout === 'lineup') { relayout(); return; }
+  if (settings.layout === 'stroll') {
+    // its own walking circle, entered at the point of that circle farthest from everyone
+    layoutChar(ch, i, n);
+    const r = ch.path.radius; let best = -Infinity, ba = 0;
+    for (let k = 0; k < 72; k++) { const a = (k / 72) * Math.PI * 2, c = clearance(Math.cos(a) * r, Math.sin(a) * r, ch); if (c > best) { best = c; ba = a; } }
+    if (best < 0) { // that circle is crowded here: any free spot, walking from there
+      const p = freeSpot(ch); ch.placeAt(p.x, p.z, 0);
+      ch.path = { type: 'circle', center: new THREE.Vector3(0, 0, 0), radius: Math.max(0.9, Math.hypot(p.x, p.z)), dir: ch.path.dir };
+    } else ch.placeAt(Math.cos(ba) * r, Math.sin(ba) * r, 0);
+    const a = Math.atan2(ch.group.position.z, ch.group.position.x);
+    ch.heading = Math.atan2(-Math.sin(a) * ch.path.dir, Math.cos(a) * ch.path.dir);
+  } else { // scene / free layout: stand still in the nearest free spot, facing the camera
+    const p = freeSpot(ch); ch.path = { type: 'still' }; ch.placeAt(p.x, p.z, 0);
+    ch.heading = Math.atan2(camera.position.x - p.x, camera.position.z - p.z); ch.setState('idle');
+  }
+  drapeWorld?.placed(); ch.springs.reset();
+  for (const c of ch.cloths) c.reset();
+}
+// nearest point to the stage centre (on a widening spiral) with room to stand
+function freeSpot(skip) {
+  let best = null, bc = -Infinity;
+  for (let k = 0; k < 400; k++) {
+    const r = 0.3 * Math.sqrt(k), a = k * 2.39996, x = Math.cos(a) * r, z = Math.sin(a) * r, c = clearance(x, z, skip);
+    if (c >= 0.05) return { x, z };
+    if (c > bc) { bc = c; best = { x, z }; }
+  }
+  return best;
+}
+
 // ---------------------------------------------------------------- GUI
 const gui = new GUI({ title: 'Human' });
 const edit = {
@@ -205,7 +254,7 @@ async function rebuildSelected() {
 }
 async function addFromEditor() {
   const ch = await spawn(edit.preset, userFromEdit(), outfitFromEdit(), chars.length);
-  chars.push(ch); relayout(); select(ch); updateHelpers();
+  chars.push(ch); placeNew(ch); select(ch); updateHelpers();
 }
 function redressSelected() {
   if (!selected) return;
@@ -243,7 +292,7 @@ async function importFile(file) {
     if (drapeWorld) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, body.main); }
     ch.dressUp({ top: 'none', bottom: 'none', shoes: 'barefoot' });
     ch.attach(scene, pw);
-    chars.push(ch); relayout(); select(ch); updateHelpers();
+    chars.push(ch); placeNew(ch); select(ch); updateHelpers();
     setStatus(`imported ${file.name}: ${Object.keys(ch.rig.map).length} bones mapped`);
   } catch (err) { console.error(err); setStatus('import failed: ' + err.message); }
 }
@@ -321,7 +370,7 @@ pw.onStep.push((h) => { for (const ch of chars) ch.stepPhysics(h, pw.clothWorld)
   setStatus(`${chars.length} characters — ${chars.reduce((a, c) => a + c.stats.tris, 0).toLocaleString()} body tris — cloth: ${drapeWorld ? `three-drape on WebGPU (${drapeWorld.precision})` : 'position-based (no WebGPU)'}`);
   window.__ready = true;
 })();
-window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, select: (i) => select(chars[i]), importFile, rebuildSelected, removeSelected };
+window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, clearance, freeSpot, select: (i) => select(chars[i]), importFile, rebuildSelected, removeSelected };
 // factories (character / costume / motion)
 async function spawnFromSpec(preset, user, outfit, replace) {
   const prevBody = settings.body; settings.body = 'realistic';
@@ -332,7 +381,7 @@ async function spawnFromSpec(preset, user, outfit, replace) {
     ch.attach(scene, pw); ch.springs.strength = settings.springs;
     chars[chars.indexOf(old)] = ch; ch.group.position.copy(old.group.position); ch.heading = old.heading; ch.path = old.path; ch.setState(old.state || 'idle');
     old.dispose();
-  } else { chars.push(ch); relayout(); }
+  } else { chars.push(ch); placeNew(ch); }
   select(ch); updateHelpers();
   return ch;
 }

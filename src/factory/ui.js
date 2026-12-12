@@ -6,6 +6,8 @@ import { ScenePlayer, parseSceneOffline, sceneSchema, SCENE_SYSTEM } from './sce
 import { POSES } from '../anim/poses.js';
 import { EXPRESSIONS } from '../face/arkit.js';
 import { clothesCatalog } from '../body/mhbody.js';
+import { HAIR } from '../clothes/outfits.js';
+import { defaultHeight } from '../body/params.js';
 
 const css = `
 #fx{position:fixed;left:10px;top:52px;width:360px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:rgba(24,24,28,.94);color:#e9e7e2;font:12px/1.4 system-ui,sans-serif;border-radius:8px;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.3)}
@@ -17,12 +19,12 @@ const css = `
 #fx .note{color:#aab;font-size:11px;margin:4px 0} #fx .slot{margin:6px 0} #fx .slot h4{margin:6px 0 3px;font-size:11px;text-transform:uppercase;color:#99a;letter-spacing:.05em}
 #fx .grid{display:flex;flex-wrap:wrap;gap:4px} #fx .it{width:62px;cursor:pointer;text-align:center;font-size:9px;color:#ccd;border:2px solid transparent;border-radius:4px;overflow:hidden}
 #fx .it img{width:58px;height:58px;display:block;margin:auto;background:#222} #fx .it.on{border-color:#7c8cff} #fx input[type=text],#fx input[type=password],#fx select{background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:3px 5px}
-#fx label{display:flex;align-items:center;gap:6px;margin:3px 0}`;
+#fx label{display:flex;align-items:center;gap:6px;margin:3px 0} #fx .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px} #fx .grid2 label{justify-content:space-between} #fx .grid2 select{max-width:110px} #fx .slot .grid2{grid-template-columns:1fr} #fx .slot .grid2 select{flex:1;max-width:none} #fx input[type=color]{width:26px;height:22px;padding:0;border:0;background:none}`;
 
 export function mountFactory(app) {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'fx';
-  el.innerHTML = `<header><b>Factory</b><span class="tabs"><button data-t="char" class="on">Character</button><button data-t="cost">Costume</button><button data-t="mot">Motion</button><button data-t="key">⚙</button></span><button class="g" id="fxMin">–</button></header><div class="body"></div>`;
+  el.innerHTML = `<header><b>Factory</b><span class="tabs"><button data-t="build" class="on">Builder</button><button data-t="char">Describe</button><button data-t="cost">Costume</button><button data-t="mot">Motion</button><button data-t="key">⚙</button></span><button class="g" id="fxMin">–</button></header><div class="body"></div>`;
   document.body.appendChild(el);
   el.querySelector('#fxMin').onclick = () => el.classList.toggle('min');
   const body = el.querySelector('.body');
@@ -30,12 +32,60 @@ export function mountFactory(app) {
   const player = new ScenePlayer({ chars: app.chars, camera: app.camera, controls: app.controls });
   app.player = player;
   let catalog = [];
-  clothesCatalog().then((c) => { catalog = c; if (tab === 'cost') render(); });
-  let tab = 'char', lastSpec = null, lastScene = null;
+  clothesCatalog().then((c) => { catalog = c; if (tab === 'cost' || tab === 'build') render(); });
+  let tab = 'build', lastSpec = null, lastScene = null;
   const status = (t) => app.setStatus(t);
   const thumbUrl = (name) => `${import.meta.env.BASE_URL}mh/assets/clothes-${name}-thumb.jpg`;
   const download = (obj, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' })); a.download = name; a.click(); };
   const upload = (cb) => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => cb(JSON.parse(await i.files[0].text())); i.click(); };
+
+  // ---------------------------------------------------------------- builder (dropdowns)
+  const OPT = {
+    gender: { female: 0, male: 1 },
+    age: [3, 5, 7, 9, 11, 13, 15, 17, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80],
+    skin: { 'very fair': 0.1, fair: 0.28, wheatish: 0.45, medium: 0.55, dusky: 0.72, dark: 0.86, 'very dark': 1 },
+    build: { thin: [0.08, 0.2, 0.15], slim: [0.22, 0.35, 0.25], average: [0.4, 0.4, 0.3], athletic: [0.3, 0.85, 0.2], stocky: [0.6, 0.65, 0.55], heavy: [0.78, 0.4, 0.8], 'very heavy': [0.95, 0.35, 0.95] },
+    height: { short: 0.93, average: 1, tall: 1.07, 'very tall': 1.12 },
+    hairColor: { black: '#16100c', 'dark brown': '#2e1d12', brown: '#4a3020', auburn: '#6b2f1a', blonde: '#b89a62', red: '#7a3420', 'salt & pepper': '#5d5853', grey: '#a9a49e', white: '#dcd8d2' },
+  };
+  const COST_SLOTS = ['suit', 'dress', 'top', 'bottom', 'shoes', 'hat', 'glasses', 'beard'];
+  const bs = { gender: 'female', age: 30, look: 'south indian', skin: 'medium', build: 'average', height: 'average', hair: 'long', hairColor: 'black', eyes: 'brown', expression: 'neutral', name: '', wear: { top: 'toigo_basic_tucked_t-shirt', bottom: 'toigo_long_full_skirt', shoes: 'toigo_ballet_flats' }, tints: {} };
+  function builderSpec() {
+    const sex = OPT.gender[bs.gender], [fat, muscle, belly] = OPT.build[bs.build];
+    const wear = COST_SLOTS.map((s) => bs.wear[s]).filter(Boolean);
+    return {
+      name: bs.name || `${bs.look} ${bs.gender === 'male' ? (bs.age < 13 ? 'boy' : 'man') : bs.age < 13 ? 'girl' : 'woman'}, ${bs.age}`,
+      age: bs.age, sex, look: bs.look, skin: OPT.skin[bs.skin], fat, muscle, belly: bs.age < 13 ? 0.2 : belly,
+      height: +(defaultHeight(bs.age, sex) * OPT.height[bs.height]).toFixed(2),
+      hair: bs.hair, hairColor: OPT.hairColor[bs.hairColor], eyes: bs.eyes, expression: bs.expression,
+      wear, tints: Object.fromEntries(Object.entries(bs.tints).filter(([s, c]) => bs.wear[s] && c && c !== '#ffffff')),
+    };
+  }
+  function randomizeBuilder() {
+    const pick = (a) => a[Math.random() * a.length | 0];
+    bs.gender = pick(['female', 'male']); bs.age = pick(OPT.age); bs.look = pick(Object.keys(LOOKS)); bs.skin = pick(Object.keys(OPT.skin));
+    bs.build = pick(Object.keys(OPT.build)); bs.height = pick(['short', 'average', 'average', 'tall']);
+    const male = bs.gender === 'male';
+    bs.hair = male ? pick(['buzz', 'short', 'crop', 'side', 'afro', 'none']) : pick(['bob', 'long bob', 'long', 'ponytail', 'braid', 'afro']);
+    bs.hairColor = bs.age > 62 ? pick(['grey', 'white', 'salt & pepper']) : bs.age > 45 ? pick(['black', 'salt & pepper', 'dark brown']) : pick(['black', 'black', 'dark brown', 'brown', 'auburn', 'blonde']);
+    bs.eyes = pick(EYES); bs.expression = pick(['neutral', 'neutral', 'smile', 'thinking', 'smirk', 'sleepy']);
+    const slot = (s) => catalog.filter((c) => c.slot === s && fits(c)).map((c) => c.name);
+    bs.wear = {};
+    if (Math.random() < 0.25) bs.wear[male ? 'suit' : pick(['suit', 'dress'])] = pick(slot(male ? 'suit' : 'dress').length ? slot(male ? 'suit' : 'dress') : slot('suit'));
+    else { bs.wear.top = pick(slot('top')); bs.wear.bottom = pick(slot('bottom')); }
+    bs.wear.shoes = pick(slot('shoes'));
+    if (male && bs.age > 18 && Math.random() < 0.35) bs.wear.beard = pick(slot('beard'));
+    if (Math.random() < 0.2) bs.wear.glasses = pick(slot('glasses'));
+    bs.tints = {}; bs.name = '';
+  }
+  // pick which body-shaped items a costume slot can take for this gender and age (labels/names
+  // tell male/female apart; anything not marked fits both)
+  const fits = (c) => {
+    const n = (c.name + ' ' + c.label).toLowerCase(), male = bs.gender === 'male';
+    if (male && (c.slot === 'dress' || /female|women|woman|girl|bra\b|bikini|skirt|heroine|ballet|gogo|bodice|camisole|halter|keyhole|tube top|t bar|cloche|overknee|tucked/.test(n))) return false;
+    if (!male && /(^|[^e])male|\bman\b|\bmen\b|beard|moustache/.test(n)) return false;
+    return true;
+  };
 
   async function characterFromText(text) {
     if (store.key) {
@@ -55,7 +105,30 @@ export function mountFactory(app) {
 
   function render() {
     el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-    if (tab === 'char') {
+    if (tab === 'build') {
+      const sel = (key, opts, label) => `<label>${label}<select data-k="${key}">${opts.map((o) => `<option ${String(bs[key]) === String(o) ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
+      const slots = {}; for (const c of catalog) if (fits(c)) (slots[c.slot] ||= []).push(c);
+      body.innerHTML = `<div class="note">Pick from the lists and build. New characters are placed in free space, clear of the others and the props.</div>
+        <div class="grid2">${sel('gender', Object.keys(OPT.gender), 'Gender')}${sel('age', OPT.age, 'Age')}${sel('look', Object.keys(LOOKS), 'Look')}${sel('skin', Object.keys(OPT.skin), 'Skin')}
+        ${sel('build', Object.keys(OPT.build), 'Build')}${sel('height', Object.keys(OPT.height), 'Height')}${sel('hair', HAIR, 'Hair')}${sel('hairColor', Object.keys(OPT.hairColor), 'Hair colour')}
+        ${sel('eyes', EYES, 'Eyes')}${sel('expression', Object.keys(EXPRESSIONS), 'Expression')}</div>
+        <label>Name <input type="text" data-k="name" value="${bs.name}" placeholder="optional" style="flex:1"></label>
+        <div class="slot"><h4>Costume</h4><div class="grid2">${COST_SLOTS.filter((s) => slots[s]).map((s) => `<label>${s}<select data-w="${s}"><option value="">— none —</option>${slots[s].map((c) => `<option value="${c.name}" ${bs.wear[s] === c.name ? 'selected' : ''}>${c.label}</option>`).join('')}</select><input type="color" data-t="${s}" value="${bs.tints[s] || '#ffffff'}" title="tint (white keeps the texture colours)"></label>`).join('')}</div></div>
+        <div class="row"><button class="b" id="fxBAdd">＋ Build new</button><button class="g" id="fxBRep">⟳ Replace selected</button><button class="g" id="fxBRnd">🎲 Random</button><button class="g" id="fxBJson">→ JSON</button></div>`;
+      body.querySelectorAll('[data-k]').forEach((i) => i.onchange = () => { const k = i.dataset.k; bs[k] = k === 'age' ? +i.value : i.value; if (k === 'gender') { for (const [sl, n] of Object.entries(bs.wear)) { const c = catalog.find((x) => x.name === n); if (c && !fits(c)) delete bs.wear[sl]; } render(); } });
+      body.querySelectorAll('[data-w]').forEach((i) => i.onchange = () => {
+        const s = i.dataset.w; bs.wear[s] = i.value || undefined;
+        if (i.value && (s === 'suit' || s === 'dress')) { delete bs.wear.top; delete bs.wear.bottom; delete bs.wear[s === 'suit' ? 'dress' : 'suit']; }
+        if (i.value && (s === 'top' || s === 'bottom')) { delete bs.wear.suit; delete bs.wear.dress; }
+        render();
+      });
+      body.querySelectorAll('input[data-t]').forEach((i) => i.oninput = () => { bs.tints[i.dataset.t] = i.value; });
+      const go = (replace) => build(builderSpec(), replace).catch((e) => status('builder: ' + e.message));
+      body.querySelector('#fxBAdd').onclick = () => go(false);
+      body.querySelector('#fxBRep').onclick = () => go(true);
+      body.querySelector('#fxBRnd').onclick = () => { randomizeBuilder(); render(); };
+      body.querySelector('#fxBJson').onclick = () => { lastSpec = builderSpec(); tab = 'char'; render(); };
+    } else if (tab === 'char') {
       body.innerHTML = `<div class="note">Describe a character: age, look, build, hair, clothes, mood.${store.key ? ' Claude writes the spec.' : ' No API key set: a simple offline parser is used (set a key under ⚙ for Claude).'}</div>
         <textarea id="fxText" rows="4" placeholder="65-year-old Tamil fisherman, thin, grey stubble, white shirt and lungi, tired"></textarea>
         <div class="row"><button class="b" id="fxAdd">＋ Generate new</button><button class="g" id="fxRep">⟳ Replace selected</button></div>
@@ -123,5 +196,5 @@ export function mountFactory(app) {
   }
   el.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; render(); });
   render();
-  return { player, render, onSelect: () => { if (tab === 'cost') render(); } };
+  return { player, render, onSelect: () => { if (tab === 'cost') render(); }, builder: { state: bs, spec: builderSpec, randomize: randomizeBuilder } };
 }

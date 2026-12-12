@@ -375,7 +375,7 @@ function catmullClark(pos, QV, QT, VT, SI8, SW8, nV, FL) {
 
 // ---------------------------------------------------------------- proxies (MakeHuman .mhclo assets, CC0)
 const proxyCache = new Map();
-function loadProxy(A, cat, name) {
+export function loadProxy(A, cat, name) {
   const entry = A.meta.assets?.find((a) => a.cat === cat && a.name === name);
   if (!entry) return Promise.resolve(null);
   const key = cat + '/' + name;
@@ -420,6 +420,17 @@ export async function attachProxy(body, cat, name, opts = {}) {
     top.forEach(([b, w], j) => { vsi[i * 4 + j] = remap[b]; vsw[i * 4 + j] = w / (t || 1); });
     if (!top.length) { vsi[i * 4] = body.mh.head; vsw[i * 4] = 1; }
   }
+  // garments are often sewn from panels whose seam vertices sit on top of each other but get
+  // skinned a little differently, so seams open into slits when the body moves: weld them
+  if (assetCat === 'clothes') {
+    const seen = new Map(), q = 2000;
+    for (let i = 0; i < nv; i++) {
+      const k = Math.round(vp[i * 3] * q) + ',' + Math.round(vp[i * 3 + 1] * q) + ',' + Math.round(vp[i * 3 + 2] * q);
+      const j = seen.get(k);
+      if (j === undefined) { seen.set(k, i); continue; }
+      vp.copyWithin(i * 3, j * 3, j * 3 + 3); vsi.copyWithin(i * 4, j * 4, j * 4 + 4); vsw.copyWithin(i * 4, j * 4, j * 4 + 4);
+    }
+  }
   const nr = e.nr, rp = new Float32Array(nr * 3), rsi = new Uint16Array(nr * 4), rsw = new Float32Array(nr * 4);
   for (let i = 0; i < nr; i++) { const v = P.src[i]; rp.set(vp.subarray(v * 3, v * 3 + 3), i * 3); rsi.set(vsi.subarray(v * 4, v * 4 + 4), i * 4); rsw.set(vsw.subarray(v * 4, v * 4 + 4), i * 4); }
   const g = new THREE.BufferGeometry();
@@ -461,6 +472,28 @@ export async function wearClothes(body, names, opts = {}) {
   const tints = opts.tints || {};
   await Promise.all([...want.values()].map((e) => attachProxy(body, 'clothes-' + e.slot, e.name, { tint: tints[e.slot] || tints[e.name], zdepth: e.zdepth, assetCat: 'clothes' })));
   body.hiddenBy = [...want.values()].map((e) => e.name);
+  // layering: every MakeHuman garment is fitted at the same depth, so a shirt and trousers meet
+  // in the same surface and fight (dark "tears"). Lift the outer one a little: an untucked top
+  // over the bottom, a bottom over a tucked top; a dress or suit over nothing else.
+  const top = body.proxies['clothes-top'], bottom = body.proxies['clothes-bottom'];
+  if (top && bottom) {
+    const tucked = /tucked|bodice|camisole|tube/.test(top.userData.asset);
+    const [outer, inner] = tucked ? [bottom, top] : [top, bottom];
+    tuckUnder(inner, outer);
+    lift(outer, 0.003 * body.mh.height / 1.7);
+  }
+}
+function lift(mesh, d, keepBelowKnee = false) {
+  if (!mesh || mesh.userData.lifted === d) return;
+  const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal;
+  const prev = mesh.userData.lifted || 0;
+  for (let i = 0; i < P.count; i++) {
+    const k = d - prev;
+    P.setXYZ(i, P.getX(i) + N.getX(i) * k, P.getY(i) + N.getY(i) * k, P.getZ(i) + N.getZ(i) * k);
+  }
+  P.needsUpdate = true; g.computeBoundingSphere();
+  mesh.userData.lifted = d;
+  mesh.material.polygonOffsetFactor -= 1; mesh.material.polygonOffsetUnits -= 2;
 }
 // base-vertex mask of skin hidden under the worn clothes, as subdivided (welded) vertex flags
 export async function clothesHideMask(body) {
@@ -471,8 +504,70 @@ export async function clothesHideMask(body) {
     if (!key.startsWith('clothes-')) continue;
     const P = await loadProxy(A, 'clothes', mesh.userData.asset);
     for (const d of P?.dels || []) { m[d * 3] = 1; any = true; }
+    // and everything the garment is fitted over, two rings in from its edges (catches skin that
+    // the item's own delete list misses, e.g. elbows and knees poking through when animated)
   }
   if (!any) return null;
   if (!body.weld || body.weld.P.length / 3 === nB) return m;
   return ccPoints(m, ccTopology(A.quadV, nB));
+}
+
+// ---------------------------------------------------------------- layering
+// Proxy vertices within `erode` rings of a garment's open edges (hems, cuffs, collar).
+function edgeRings(P, erode) {
+  const nv = P.entry.nv, nb = Array.from({ length: nv }, () => []), edges = new Map();
+  const I = P.index, src = P.src;
+  for (let f = 0; f < I.length; f += 3) for (let k = 0; k < 3; k++) {
+    const a = src[I[f + k]], b = src[I[f + (k + 1) % 3]]; if (a === b) continue;
+    const key = a < b ? a * 65536 + b : b * 65536 + a; edges.set(key, (edges.get(key) || 0) + 1);
+    nb[a].push(b); nb[b].push(a);
+  }
+  let ring = new Set();
+  for (const [key, c] of edges) if (c === 1) { ring.add(Math.floor(key / 65536)); ring.add(key % 65536); }
+  const edge = new Uint8Array(nv);
+  for (let r = 0; r < erode && ring.size; r++) { const next = new Set(); for (const v of ring) { if (edge[v]) continue; edge[v] = 1; for (const u of nb[v]) if (!edge[u]) next.add(u); } ring = next; }
+  return edge;
+}
+// Tuck the inner garment (trousers under an untucked top) beneath the outer one, in the fitted
+// bind pose. MakeHuman fits every garment at the same depth, and baggy low-poly trousers bulge
+// straight through a shirt. Around the body's vertical axis, per angle sector: below the top's
+// hem nothing changes; above it the trousers are pulled in to sit `gap` inside the top, and take
+// the top's skin weights there so the two don't skin apart when the body bends.
+export function tuckUnder(inner, outer, gap = 0.018) {
+  const gi = inner.geometry, go = outer.geometry;
+  const Q = gi.attributes.position.array, O = go.attributes.position.array, no = O.length / 3, ni = Q.length / 3;
+  // body axis: centre of the inner garment's vertices above its crotch (trousers top half)
+  let ymin = Infinity, ymax = -Infinity; for (let v = 0; v < ni; v++) { ymin = Math.min(ymin, Q[v * 3 + 1]); ymax = Math.max(ymax, Q[v * 3 + 1]); }
+  const yLow = ymax - 0.25 * (ymax - ymin);
+  let cx = 0, cz = 0, cn = 0; for (let v = 0; v < ni; v++) if (Q[v * 3 + 1] > yLow) { cx += Q[v * 3]; cz += Q[v * 3 + 2]; cn++; }
+  cx /= cn || 1; cz /= cn || 1;
+  const NS = 48, sect = (x, z) => ((Math.floor((Math.atan2(x - cx, z - cz) / (2 * Math.PI) + 0.5) * NS) % NS) + NS) % NS;
+  // top: hem height per sector, and its radius per sector and 2 cm height band
+  const hem = new Float32Array(NS).fill(Infinity), BAND = 0.02, rad = new Map();
+  for (let r = 0; r < no; r++) {
+    const x = O[r * 3], y = O[r * 3 + 1], z = O[r * 3 + 2];
+    if (y < yLow - 0.1 || y > ymax + 0.15) continue;
+    const sct = sect(x, z), d = Math.hypot(x - cx, z - cz), kb = sct * 1000 + Math.floor(y / BAND);
+    if (y < hem[sct]) hem[sct] = y;
+    const old = rad.get(kb); if (old === undefined || d < old) rad.set(kb, d);
+  }
+  const SIi = gi.attributes.skinIndex.array, SWi = gi.attributes.skinWeight.array, SIo = go.attributes.skinIndex.array, SWo = go.attributes.skinWeight.array;
+  let moved = 0;
+  for (let v = 0; v < ni; v++) {
+    const x = Q[v * 3], y = Q[v * 3 + 1], z = Q[v * 3 + 2], sct = sect(x, z);
+    const h = Math.max(hem[sct], hem[(sct + 1) % NS], hem[(sct + NS - 1) % NS]); // the shortest neighbour
+    if (!(y > h - 0.015)) continue;
+    let rs = Infinity; for (const dk of [0, -1, 1]) for (const ds of [0, 1, NS - 1]) { const t = rad.get(((sct + ds) % NS) * 1000 + Math.floor(y / BAND) + dk); if (t !== undefined && t < rs) rs = t; }
+    if (rs === Infinity) continue;
+    const d = Math.hypot(x - cx, z - cz), want = rs - gap;
+    const t = Math.min(1, (y - (h - 0.015)) / 0.03); // ease in over the hem
+    if (d > want) { const nd = d + (want - d) * t, f = nd / d; Q[v * 3] = cx + (x - cx) * f; Q[v * 3 + 2] = cz + (z - cz) * f; moved++; }
+    if (y > h - 0.01) { // under the top: move with it
+      let best = Infinity, bi = -1; for (let r = 0; r < no; r++) { const ex = O[r * 3] - Q[v * 3], ey = O[r * 3 + 1] - y, ez = O[r * 3 + 2] - Q[v * 3 + 2], dd = ex * ex + ey * ey + ez * ez; if (dd < best) { best = dd; bi = r; } }
+      for (let j = 0; j < 4; j++) { SIi[v * 4 + j] = SIo[bi * 4 + j]; SWi[v * 4 + j] = SWo[bi * 4 + j]; }
+    }
+  }
+  gi.attributes.position.needsUpdate = gi.attributes.skinIndex.needsUpdate = gi.attributes.skinWeight.needsUpdate = true;
+  gi.computeVertexNormals(); gi.computeBoundingSphere();
+  return moved;
 }
