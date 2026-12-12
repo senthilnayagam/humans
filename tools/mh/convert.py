@@ -12,6 +12,7 @@ import gzip, glob, json, os, re, sys, random
 import numpy as np
 
 MPFB, EYES, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+SYS = sys.argv[4] if len(sys.argv) > 4 else None  # MakeHuman system assets pack (CC0), unzipped
 D = os.path.join(MPFB, 'src/mpfb/data/')
 sys.path.insert(0, os.path.dirname(__file__))
 from macro import weights  # noqa: E402
@@ -72,6 +73,50 @@ for line in open(EYES + '/low-poly.obj'):
     elif p[0] == 'vt': EVT.append([float(x) for x in p[1:3]])
     elif p[0] == 'f': EF.append([(int(t.split('/')[0]) - 1, int(t.split('/')[1]) - 1) for t in p[1:]])
 eye_src = need(eye_map)
+
+# ---------------------------------------------------------------- proxies (hair, brows, lashes, teeth, tongue)
+# MakeHuman .mhclo: each proxy vertex = sum of 3 weighted base vertices + an offset scaled by the
+# distance between two reference vertices per axis. The refs are kept (and morphed) like the body.
+ASSETS = []
+if SYS:
+    def parse_mhclo(path):
+        refs, scale, zdepth, on = [], {}, 50, False
+        for l in open(path):
+            p = l.split()
+            if not p or p[0].startswith('#'): continue
+            if p[0] == 'verts': on = True; continue
+            if on and re.match(r'^-?\d', p[0]):
+                if len(p) >= 9: refs.append(([int(x) for x in p[:3]], [float(x) for x in p[3:6]], [float(x) for x in p[6:9]]))
+                else: refs.append(([int(p[0])] * 3, [1.0, 0, 0], [0.0, 0, 0]))
+                continue
+            if p[0] in ('delete_verts', 'weights', 'offsets'): on = False
+            if p[0] in ('x_scale', 'y_scale', 'z_scale'): scale[p[0][0]] = (int(p[1]), int(p[2]), float(p[3]))
+            if p[0] == 'z_depth': zdepth = int(p[1])
+        return refs, scale, zdepth
+    def parse_obj(path):
+        v, vt, f = 0, [], []
+        for l in open(path):
+            p = l.split()
+            if not p: continue
+            if p[0] == 'v': v += 1
+            elif p[0] == 'vt': vt.append([float(x) for x in p[1:3]])
+            elif p[0] == 'f': f.append([(int(t.split('/')[0]) - 1, int(t.split('/')[1]) - 1 if '/' in t and t.split('/')[1] else 0) for t in p[1:]])
+        return v, vt, f
+    CATS = [('hair', ['afro01', 'bob01', 'bob02', 'braid01', 'long01', 'ponytail01', 'short01', 'short02', 'short03', 'short04']),
+            ('eyebrows', ['eyebrow%03d' % i for i in range(1, 13)]), ('eyelashes', ['eyelashes01', 'eyelashes02', 'eyelashes03', 'eyelashes04']),
+            ('teeth', ['teeth_base']), ('tongue', ['tongue01'])]
+    for cat, names in CATS:
+        for nm in names:
+            d = os.path.join(SYS, cat, nm)
+            mh = glob.glob(d + '/*.mhclo')[0]
+            refs, scale, zdepth = parse_mhclo(mh)
+            nv, vt, f = parse_obj(glob.glob(d + '/*.obj')[0])
+            assert nv == len(refs), (nm, nv, len(refs))
+            tex = [t for t in glob.glob(d + '/*.png') if 'normal' not in t and 'bump' not in t]
+            ASSETS.append({'cat': cat, 'name': nm, 'refs': [(need(r), w, o) for r, w, o in refs],
+                           'scale': {k: (need([a])[0], need([b])[0], den) for k, (a, b, den) in scale.items()},
+                           'zdepth': zdepth, 'vt': vt, 'f': f, 'tex': tex[0] if tex else None})
+    print('proxies', len(ASSETS))
 
 keep = list(range(NBODY)) + extra
 NK = len(keep)
@@ -235,3 +280,54 @@ print('brow verts', len(brow_v))
 atlas = Image.merge('RGB', (mask('lips'), brow, nails))
 atlas.save(os.path.join(OUT, 'skin_masks.png'), optimize=True)
 print('skin_masks.png', os.path.getsize(os.path.join(OUT, 'skin_masks.png')) / 1e3, 'kB')
+
+# ---------------------------------------------------------------- proxy files: public/mh/assets/<cat>-<name>.bin (+ texture)
+if SYS:
+    adir = os.path.join(OUT, 'assets'); os.makedirs(adir, exist_ok=True)
+    manifest = []
+    for a in ASSETS:
+        # render vertices split at UV seams
+        key, src, uvs, idx = {}, [], [], []
+        for face in a['f']:
+            ids = []
+            for vi, ti in face:
+                k = (vi, ti)
+                if k not in key: key[k] = len(src); src.append(vi); uvs.append(a['vt'][ti] if a['vt'] else [0, 0])
+                ids.append(key[k])
+            for i in range(1, len(ids) - 1): idx += [ids[0], ids[i], ids[i + 1]]
+        R = np.array([r for r, w, o in a['refs']], np.uint16)
+        Wt = np.array([w for r, w, o in a['refs']], np.float32)
+        Of = np.array([o for r, w, o in a['refs']], np.float32) * 0.1  # dm -> m
+        parts = [R.tobytes(), Wt.tobytes(), Of.tobytes(), np.array(src, np.uint16).tobytes(), np.array(uvs, np.float32).tobytes(), np.array(idx, np.uint32).tobytes()]
+        blob = b''.join(x + b'\0' * ((-len(x)) % 4) for x in parts)
+        fn = '%s-%s' % (a['cat'], a['name'])
+        open(os.path.join(adir, fn + '.bin'), 'wb').write(gzip.compress(blob, 9))
+        texfile = None
+        if a['tex']:
+            im = Image.open(a['tex']).convert('RGBA')
+            size = {'hair': 1024, 'teeth': 512, 'tongue': 256}.get(a['cat'], 256)
+            im = im.resize((size, size), Image.LANCZOS)
+            if a['cat'] in ('hair', 'eyebrows', 'eyelashes'):
+                # grey strands + alpha: the app tints them with the chosen hair colour
+                L = im.convert('L'); arr = np.array(L, np.float32); m = arr[np.array(im)[:, :, 3] > 30].mean() if (np.array(im)[:, :, 3] > 30).any() else 128
+                L = Image.fromarray(np.clip(arr * (150 / max(m, 1)), 0, 255).astype(np.uint8))
+                im = Image.merge('LA', (L, im.split()[3]))
+                texfile = fn + '.webp'; im.convert('RGBA').save(os.path.join(adir, texfile), quality=86, method=6)  # grey + alpha
+            else:
+                texfile = fn + '.jpg'; im.convert('RGB').save(os.path.join(adir, texfile), quality=88)
+        manifest.append({'cat': a['cat'], 'name': a['name'], 'file': fn + '.bin', 'tex': texfile, 'zdepth': a['zdepth'],
+                         'nv': len(a['refs']), 'nr': len(src), 'ni': len(idx),
+                         'scale': {k: list(v) for k, v in a['scale'].items()}})
+    # eye colours
+    for col in ('brown', 'brownlight', 'green', 'blue', 'grey', 'deepblue', 'bluegreen', 'lightblue'):
+        Image.open(os.path.join(SYS, 'eyes/materials/%s_eye.png' % col)).convert('RGB').resize((512, 512), Image.LANCZOS).save(os.path.join(adir, 'eye-%s.jpg' % col), quality=88)
+    # skins: young / middleage / old x african / asian / caucasian x male / female
+    for d in sorted(glob.glob(os.path.join(SYS, 'skins/*'))):
+        nm = os.path.basename(d)
+        if not re.match(r'^(young|middleage|old)_(african|asian|caucasian)_(male|female)$', nm): continue
+        pngs = [f for f in glob.glob(d + '/*.png') if 'diffuse' in f.lower() or 'texture' in f.lower()] or glob.glob(d + '/*.png')
+        Image.open(sorted(pngs)[0]).convert('RGB').resize((1024, 1024), Image.LANCZOS).save(os.path.join(adir, 'skin-%s.jpg' % nm), quality=85)
+    meta['assets'] = manifest
+    json.dump(meta, open(os.path.join(OUT, 'body.json'), 'w'), separators=(',', ':'))
+    tot = sum(os.path.getsize(os.path.join(adir, f)) for f in os.listdir(adir))
+    print('assets', len(manifest), 'files', len(os.listdir(adir)), '%.1f MB' % (tot / 1e6))

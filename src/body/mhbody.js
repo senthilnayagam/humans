@@ -7,7 +7,7 @@
 // so garments, cloth, ragdoll and locomotion work on it unchanged.
 import * as THREE from 'three';
 import { resolve, defaultHeight, clamp } from './params.js';
-import { makeMHSkinMaterial, makeMHEyeMaterial } from '../materials/mhskin.js';
+import { makeMHSkinMaterial, makeMHEyeMaterial, makeProxyMaterial } from '../materials/mhskin.js';
 
 let assets = null;
 export function loadMHAssets(base = import.meta.env.BASE_URL) {
@@ -161,11 +161,11 @@ export async function buildMHBody(u) {
   eyeGeo.computeVertexNormals();
 
   const skeleton = new THREE.Skeleton(bones);
-  const main = new THREE.SkinnedMesh(bodyGeo, makeMHSkinMaterial(u));
+  const main = new THREE.SkinnedMesh(bodyGeo, makeMHSkinMaterial({ ...u, _hasSkins: !!A.meta.assets }));
   main.name = 'Body'; main.add(root); main.castShadow = main.receiveShadow = true; main.frustumCulled = false;
   root.updateMatrixWorld(true);
   main.bind(skeleton);
-  const eyes = new THREE.SkinnedMesh(eyeGeo, makeMHEyeMaterial());
+  const eyes = new THREE.SkinnedMesh(eyeGeo, makeMHEyeMaterial(A.meta.assets ? (u.eyes || 'brown') : null));
   eyes.name = 'Eyes'; eyes.frustumCulled = false; eyes.castShadow = false;
   eyes.bind(skeleton, main.bindMatrix);
 
@@ -194,7 +194,18 @@ export async function buildMHBody(u) {
   container.add(main); container.add(eyes);
   container.updateMatrixWorld(true);
   const P = resolve(u);
-  return { body: { mesh: container, skeleton, bones, main, extras: [eyes], collider, weld: surf.weld, isGLB: true, isMH: true }, P };
+  const body = { mesh: container, skeleton, bones, main, extras: [eyes], collider, weld: surf.weld, isGLB: true, isMH: true, proxies: {},
+    // what proxies (hair, brows, lashes, teeth) are fitted to: the shaped vertices and their skin
+    mh: { pos, remap, head: boneIndex.get('Head'), bindMatrix: main.bindMatrix, A } };
+  // face parts every character gets; hair is chosen by the outfit (setMHHair)
+  const female = u.sex < 0.5;
+  await Promise.all([
+    attachProxy(body, 'eyebrows', female ? 'eyebrow010' : 'eyebrow001', { color: u.hairColor, age: u.age }),
+    attachProxy(body, 'eyelashes', female ? 'eyelashes02' : 'eyelashes01', { color: '#120c0a' }),
+    attachProxy(body, 'teeth', 'teeth_base'),
+    attachProxy(body, 'tongue', 'tongue01'),
+  ]);
+  return { body, P };
 }
 
 // ---------------------------------------------------------------- surfaces
@@ -321,4 +332,73 @@ function catmullClark(pos, QV, QT, VT, SI8, SW8, nV, FL) {
     }
   }
   return emit(nW, P, SI, SW, quads, cuv, flag);
+}
+
+// ---------------------------------------------------------------- proxies (MakeHuman .mhclo assets, CC0)
+const proxyCache = new Map();
+function loadProxy(A, cat, name) {
+  const entry = A.meta.assets?.find((a) => a.cat === cat && a.name === name);
+  if (!entry) return Promise.resolve(null);
+  const key = cat + '/' + name;
+  if (!proxyCache.has(key)) proxyCache.set(key, (async () => {
+    const raw = await (await fetch(import.meta.env.BASE_URL + 'mh/assets/' + entry.file)).arrayBuffer();
+    const h = new Uint8Array(raw, 0, 2);
+    const buf = h[0] === 0x1f && h[1] === 0x8b ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
+    let o = 0;
+    const take = (T, n) => { const a = new T(buf, o, n); o += n * T.BYTES_PER_ELEMENT; o += (4 - (o % 4)) % 4; return a; };
+    const nv = entry.nv, nr = entry.nr, ni = entry.ni;
+    return { entry, refs: take(Uint16Array, nv * 3), w: take(Float32Array, nv * 3), off: take(Float32Array, nv * 3), src: take(Uint16Array, nr), uv: take(Float32Array, nr * 2), index: take(Uint32Array, ni) };
+  })());
+  return proxyCache.get(key);
+}
+
+// Fit a proxy to the body and add it as a skinned mesh (replacing any proxy of the same kind).
+export async function attachProxy(body, cat, name, opts = {}) {
+  const old = body.proxies[cat];
+  if (old) { old.removeFromParent(); old.geometry.dispose(); old.material.dispose?.(); body.extras = body.extras.filter((m) => m !== old); delete body.proxies[cat]; }
+  if (!name || name === 'none') return null;
+  const { pos, remap, A } = body.mh;
+  const P = await loadProxy(A, cat, name);
+  if (!P) return null;
+  const e = P.entry, nv = e.nv;
+  // per-axis scale: distance between two reference vertices over its value on the base mesh
+  const sc = [1, 1, 1];
+  ['x', 'y', 'z'].forEach((k, c) => { const r = e.scale[k]; if (r) sc[c] = Math.abs(pos[r[0] * 3 + c] - pos[r[1] * 3 + c]) / (r[2] * 0.1); });
+  const vp = new Float32Array(nv * 3), vsi = new Uint16Array(nv * 4), vsw = new Float32Array(nv * 4), acc = new Map();
+  for (let i = 0; i < nv; i++) {
+    acc.clear();
+    for (let k = 0; k < 3; k++) {
+      const r = P.refs[i * 3 + k], w = P.w[i * 3 + k];
+      for (let c = 0; c < 3; c++) vp[i * 3 + c] += w * pos[r * 3 + c];
+      if (!w) continue;
+      for (let j = 0; j < 4; j++) { const sw = A.skinWeight[r * 4 + j]; if (sw) { const b = A.skinIndex[r * 4 + j]; acc.set(b, (acc.get(b) || 0) + w * sw); } }
+    }
+    for (let c = 0; c < 3; c++) vp[i * 3 + c] += P.off[i * 3 + c] * sc[c];
+    const top = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4); let t = 0; for (const [, w] of top) t += w;
+    top.forEach(([b, w], j) => { vsi[i * 4 + j] = remap[b]; vsw[i * 4 + j] = w / (t || 1); });
+    if (!top.length) { vsi[i * 4] = body.mh.head; vsw[i * 4] = 1; }
+  }
+  const nr = e.nr, rp = new Float32Array(nr * 3), rsi = new Uint16Array(nr * 4), rsw = new Float32Array(nr * 4);
+  for (let i = 0; i < nr; i++) { const v = P.src[i]; rp.set(vp.subarray(v * 3, v * 3 + 3), i * 3); rsi.set(vsi.subarray(v * 4, v * 4 + 4), i * 4); rsw.set(vsw.subarray(v * 4, v * 4 + 4), i * 4); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.uv), 2));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(rsi, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(rsw, 4));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(P.index), 1));
+  g.computeVertexNormals();
+  const m = new THREE.SkinnedMesh(g, makeProxyMaterial(cat, e, opts));
+  m.name = cat; m.frustumCulled = false; m.castShadow = cat === 'hair'; m.receiveShadow = true;
+  m.renderOrder = { eyebrows: 2, eyelashes: 3, hair: 4 }[cat] || 0;
+  m.bind(body.skeleton, body.mh.bindMatrix);
+  body.mesh.add(m);
+  body.proxies[cat] = m; body.extras.push(m);
+  return m;
+}
+
+// MakeHuman hair styles by the app's hair names
+export const MH_HAIR = { buzz: 'short04', short: 'short02', crop: 'short03', side: 'short01', bob: 'bob02', 'long bob': 'bob01', long: 'long01', ponytail: 'ponytail01', braid: 'braid01', afro: 'afro01' };
+export function setMHHair(body, style, color) {
+  const name = MH_HAIR[style] || (style && style.startsWith('mh:') ? style.slice(3) : null);
+  return attachProxy(body, 'hair', name, { color });
 }

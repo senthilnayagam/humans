@@ -1,11 +1,15 @@
 // Outfit presets and assembly (skinned garments + simulated cloth + hair).
+import { setMHHair } from '../body/mhbody.js';
 import { makeGarment, hideCovered } from './garments.js';
 import { makeSkirt, makeLongHair, makePonytail } from '../physics/cloth.js';
 
 export const TOPS = { none: null, tee: 'tee', 'long sleeve': 'longsleeve', tank: 'tank', sweatshirt: 'hoodie', 'crop top': 'crop' };
 export const BOTTOMS = { none: null, jeans: 'jeans', chinos: 'trousers', shorts: 'shorts', leggings: 'leggings', skirt: 'skirt', dress: 'dress' };
 export const SHOES = { barefoot: null, sneakers: 'sneakers', 'high-tops': 'hightops' };
-export const HAIR = ['none', 'buzz', 'short', 'ponytail', 'long'];
+// realistic (MakeHuman) bodies have all of these as hair meshes; procedural bodies map the extra
+// styles to their nearest shell/cloth hair
+export const HAIR = ['none', 'buzz', 'short', 'crop', 'side', 'bob', 'long bob', 'ponytail', 'long', 'braid', 'afro'];
+const PROC_HAIR = { crop: 'short', side: 'short', bob: 'short', 'long bob': 'long', braid: 'ponytail', afro: 'short' };
 
 export const OUTFITS = {
   male: { top: 'tee', topColor: '#2f5d8a', bottom: 'jeans', bottomColor: '#2b3f66', shoes: 'sneakers', shoeColor: '#e8e4dc', stripe: false },
@@ -38,7 +42,13 @@ export function applyOutfit(ch, outfit, user) {
   if (shoeT) { add('socks', { color: '#f1efe9' }); add(shoeT, { color: o.shoeColor }); }
   // hair
   const hc = user.hairColor || '#151010';
-  const hs = user.hair || 'short';
+  if (ch.body.isMH) {
+    setMHHair(ch.body, user.hair || 'short', hc);
+    hideCovered(ch);
+    ch.outfit = { ...o };
+    return;
+  }
+  const hs = PROC_HAIR[user.hair] || user.hair || 'short';
   if (hs === 'buzz') add('hairCrop', { color: hc });
   if (hs === 'short') add('hairShort', { color: hc });
   if (hs === 'ponytail' || hs === 'long') {

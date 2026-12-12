@@ -63,14 +63,80 @@ export function makeMHSkinMaterial(u) {
           normal = bumpN(-vViewPosition, normal, hgt, 0.00025); }`);
   };
   m.customProgramCacheKey = () => 'mhskin1';
-  paint(tex, c, u);
+  if (u.realSkin !== false && u._hasSkins) paintSkinTexture(tex, c, u); else paint(tex, c, u);
   // dispose the texture with the material
   const dispose = m.dispose.bind(m); m.dispose = () => { tex.dispose(); dispose(); };
   return m;
 }
 
 let eyeTex = null;
-export function makeMHEyeMaterial() {
+export function makeMHEyeMaterial(color) {
+  if (color && color !== 'brown-legacy') return new THREE.MeshPhysicalMaterial({ map: tex('eye-' + color + '.jpg'), roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
   if (!eyeTex) { eyeTex = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'mh/eye_brown.jpg'); eyeTex.colorSpace = THREE.SRGBColorSpace; }
   return new THREE.MeshPhysicalMaterial({ map: eyeTex, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
+}
+
+// ---------------------------------------------------------------- proxy materials (hair, brows, lashes, teeth, tongue)
+const texCache = new Map();
+function tex(file, srgb = true) {
+  if (!texCache.has(file)) {
+    const t = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'mh/assets/' + file);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    texCache.set(file, t);
+  }
+  return texCache.get(file);
+}
+export function makeProxyMaterial(cat, entry, opts = {}) {
+  const map = entry.tex ? tex(entry.tex) : null;
+  if (cat === 'hair') {
+    // grey strand texture tinted by the hair colour; alpha-tested (no sorting problems), both sides
+    const c = new THREE.Color(opts.color || '#1b1410');
+    return new THREE.MeshStandardMaterial({ map, color: c.clone().multiplyScalar(1.6), roughness: 0.55, metalness: 0, alphaTest: 0.42, side: THREE.DoubleSide, alphaToCoverage: true });
+  }
+  if (cat === 'eyebrows' || cat === 'eyelashes') {
+    const c = new THREE.Color(opts.color || '#1b1410');
+    if (cat === 'eyebrows' && (opts.age ?? 30) < 12) c.lerp(new THREE.Color('#6a5040'), 0.3);
+    return new THREE.MeshStandardMaterial({ map, color: c.multiplyScalar(cat === 'eyelashes' ? 1 : 1.3), roughness: 0.8, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  }
+  if (cat === 'teeth') return new THREE.MeshPhysicalMaterial({ map, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3 });
+  return new THREE.MeshPhysicalMaterial({ map, roughness: 0.5, sheen: 0.4, sheenColor: new THREE.Color(0.6, 0.2, 0.2) });
+}
+
+// ---------------------------------------------------------------- skin textures (MakeHuman CC0 skins)
+// Blends the age band(s) x ethnic mix of one sex into a canvas texture.
+const imgCache = new Map();
+function img(file) {
+  if (!imgCache.has(file)) imgCache.set(file, new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = import.meta.env.BASE_URL + 'mh/assets/' + file; }));
+  return imgCache.get(file);
+}
+export function skinLayers(u) {
+  const race = u.race || { caucasian: 0.55, african: 0.3, asian: 0.15 };
+  const t = (race.caucasian || 0) + (race.african || 0) + (race.asian || 0) || 1;
+  const a = u.age ?? 30;
+  const bands = a <= 28 ? [['young', 1]] : a <= 40 ? [['young', (40 - a) / 12], ['middleage', (a - 28) / 12]] : a <= 50 ? [['middleage', 1]] : a <= 62 ? [['middleage', (62 - a) / 12], ['old', (a - 50) / 12]] : [['old', 1]];
+  const sex = (u.sex ?? 0.5) >= 0.5 ? 'male' : 'female';
+  const out = [];
+  for (const [b, bw] of bands) for (const r of ['caucasian', 'african', 'asian']) { const w = bw * (race[r] || 0) / t; if (w > 0.02) out.push([`skin-${b}_${r}_${sex}.jpg`, w]); }
+  return out;
+}
+export function paintSkinTexture(texture, canvas, u) {
+  const layers = skinLayers(u);
+  Promise.all(layers.map(([f]) => img(f))).then((ims) => {
+    const g = canvas.getContext('2d');
+    let acc = 0;
+    ims.forEach((im, i) => { if (!im) return; const w = layers[i][1]; acc += w; g.globalAlpha = w / acc; g.drawImage(im, 0, 0, canvas.width, canvas.height); });
+    g.globalAlpha = 1;
+    // the skin slider darkens or lightens the blend (0.5 leaves it as painted)
+    const k = u.skin ?? 0.5;
+    if (Math.abs(k - 0.5) > 0.02) {
+      g.globalCompositeOperation = k > 0.5 ? 'multiply' : 'screen';
+      const v = Math.round(255 * (1 - Math.abs(k - 0.5) * 0.9));
+      g.fillStyle = k > 0.5 ? `rgb(${v},${Math.round(v * 0.96)},${Math.round(v * 0.92)})` : `rgb(${255 - v},${255 - v},${255 - v})`;
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      g.globalCompositeOperation = 'source-over';
+    }
+    texture.needsUpdate = true;
+  });
 }
