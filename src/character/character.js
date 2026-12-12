@@ -165,6 +165,7 @@ export class Character {
     }
     if (this.ragdollBlend > 0) this.ragdollBlend = Math.max(0, this.ragdollBlend - dt / 0.9);
     rig.apply(this.deltas, this.rootOffset);
+    if (this.body.face) { this.body.face.update(dt); this.body.face.applyBones(); }
     this.group.updateMatrixWorld(true);
     this._updateColliders();
     this._trackVelocity(dt);

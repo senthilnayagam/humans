@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { resolve, defaultHeight, clamp } from './params.js';
 import { makeMHSkinMaterial, makeMHEyeMaterial, makeProxyMaterial } from '../materials/mhskin.js';
+import { decodeFace, faceShapes, splitHead, proxyShapes, FaceRig } from '../face/face.js';
 
 let assets = null;
 export function loadMHAssets(base = import.meta.env.BASE_URL) {
@@ -33,6 +34,11 @@ export function loadMHAssets(base = import.meta.env.BASE_URL) {
     for (let i = 0; i < n; i++) q[i] = lo[i] | (hi[i] << 8);
     A.q = q;
     A.tIndex = new Map(meta.targets.map((t, i) => [t, i]));
+    if (meta.face) {
+      const r = await (await fetch(base + 'mh/face.bin')).arrayBuffer(), h = new Uint8Array(r, 0, 2);
+      const fb = h[0] === 0x1f && h[1] === 0x8b ? await new Response(new Blob([r]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : r;
+      A.face = decodeFace(meta.face, fb);
+    }
     return A;
   })();
   return assets;
@@ -116,6 +122,8 @@ export async function buildMHBody(u) {
     cx /= hb.length; cz /= hb.length;
     for (let i = 0; i < N; i++) { pos[i * 3] -= cx; pos[i * 3 + 2] -= cz; }
   }
+  // face shapes (ARKit set from MakeHuman expression units) on the shaped, scaled body
+  const shapes = A.face ? faceShapes(A.face, pos, N, mhParams(u).race, s, u.height) : null;
   // skeleton: joints are means of (morphed) vertices; identity rest rotations like the procedural rig
   const mean = (ids) => { const v = new THREE.Vector3(); for (const i of ids) v.x += pos[i * 3], v.y += pos[i * 3 + 1], v.z += pos[i * 3 + 2]; return v.multiplyScalar(1 / ids.length); };
   const joints = meta.bones.map((b) => ({ name: b.name, parent: b.parent, head: mean(b.head), tail: mean(b.tail) }));
@@ -125,6 +133,10 @@ export async function buildMHBody(u) {
     if (hasChild.has(j.name)) continue;
     const end = ends[j.name] || (/Hand\w+3$/.test(j.name) ? j.name.replace(/3$/, '4') : null);
     if (end) joints.push({ name: end, parent: j.name, head: j.tail.clone(), tail: j.tail.clone() });
+  }
+  if (A.face) for (const [S, g] of [['Left', 'joint-l-eye'], ['Right', 'joint-r-eye']]) {
+    const c = mean(A.face.groups[g]);
+    joints.push({ name: S + 'Eye', parent: 'Head', head: c, tail: c.clone().add(new THREE.Vector3(0, 0, 0.02)) });
   }
   const byName = {}, bones = [];
   for (const j of joints) {
@@ -143,6 +155,8 @@ export async function buildMHBody(u) {
   bodyGeo.setAttribute('uv', new THREE.BufferAttribute(surf.uv, 2));
   const si = surf.skinIndex; for (let i = 0; i < si.length; i++) si[i] = remap[si[i]];
   const wsi = surf.weld.SI; for (let i = 0; i < wsi.length; i++) wsi[i] = remap[wsi[i]];
+  const split = shapes && sub ? splitHead(surf, shapes, A.quadV, meta.nBody) : null;
+  if (split) surf.index = split.bodyIndex;
   bodyGeo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
   bodyGeo.setAttribute('skinWeight', new THREE.BufferAttribute(surf.skinWeight, 4));
   bodyGeo.setIndex(new THREE.BufferAttribute(surf.index, 1));
@@ -152,7 +166,8 @@ export async function buildMHBody(u) {
   const head = boneIndex.get('Head'), en = A.eyeSrc.length;
   const eyeGeo = new THREE.BufferGeometry();
   const ep = new Float32Array(en * 3), esi = new Uint16Array(en * 4), esw = new Float32Array(en * 4);
-  for (let i = 0; i < en; i++) { const v = A.eyeSrc[i]; ep.set(pos.subarray(v * 3, v * 3 + 3), i * 3); esi[i * 4] = head; esw[i * 4] = 1; }
+  const eyeL = boneIndex.get('LeftEye') ?? head, eyeR = boneIndex.get('RightEye') ?? head;
+  for (let i = 0; i < en; i++) { const v = A.eyeSrc[i]; ep.set(pos.subarray(v * 3, v * 3 + 3), i * 3); esi[i * 4] = pos[v * 3] > 0 ? eyeL : eyeR; esw[i * 4] = 1; }
   eyeGeo.setAttribute('position', new THREE.BufferAttribute(ep, 3));
   eyeGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(A.eyeUV), 2));
   eyeGeo.setAttribute('skinIndex', new THREE.BufferAttribute(esi, 4));
@@ -165,6 +180,12 @@ export async function buildMHBody(u) {
   main.name = 'Body'; main.add(root); main.castShadow = main.receiveShadow = true; main.frustumCulled = false;
   root.updateMatrixWorld(true);
   main.bind(skeleton);
+  let headMesh = null;
+  if (split) {
+    headMesh = new THREE.SkinnedMesh(split.headGeo, main.material);
+    headMesh.name = 'Head'; headMesh.castShadow = headMesh.receiveShadow = true; headMesh.frustumCulled = false;
+    headMesh.bind(skeleton, main.bindMatrix);
+  }
   const eyes = new THREE.SkinnedMesh(eyeGeo, makeMHEyeMaterial(A.meta.assets ? (u.eyes || 'brown') : null));
   eyes.name = 'Eyes'; eyes.frustumCulled = false; eyes.castShadow = false;
   eyes.bind(skeleton, main.bindMatrix);
@@ -191,12 +212,14 @@ export async function buildMHBody(u) {
 
   const container = new THREE.Group(); container.name = 'MHBody';
   container.add(collider);
-  container.add(main); container.add(eyes);
+  container.add(main); container.add(eyes); if (headMesh) container.add(headMesh);
   container.updateMatrixWorld(true);
   const P = resolve(u);
   const body = { mesh: container, skeleton, bones, main, extras: [eyes], collider, weld: surf.weld, isGLB: true, isMH: true, proxies: {},
     // what proxies (hair, brows, lashes, teeth) are fitted to: the shaped vertices and their skin
-    mh: { pos, remap, head: boneIndex.get('Head'), bindMatrix: main.bindMatrix, A } };
+    mh: { pos, remap, head: boneIndex.get('Head'), bindMatrix: main.bindMatrix, A, shapes, height: u.height },
+    eyeBones: { L: byName.LeftEye, R: byName.RightEye }, neckBones: [byName.Neck, byName.Head], headMesh };
+  if (headMesh) { body.extras.push(headMesh); body.face = new FaceRig(body); body.face.meshes.push(headMesh); }
   // face parts every character gets; hair is chosen by the outfit (setMHHair)
   const female = u.sex < 0.5;
   await Promise.all([
@@ -263,7 +286,11 @@ function flatQuads(pos, QV, QT, VT, SI8, SW8, FL) {
 
 // One level of Catmull-Clark on the welded body quads (MakeHuman's own "smooth" look).
 // Skin weights of new points are averages of their sources (top four kept).
-function catmullClark(pos, QV, QT, VT, SI8, SW8, nV, FL) {
+// Catmull-Clark topology (edges, edge faces) for the body quads, built once and shared by the
+// positions and by the face shapes (the scheme is linear, so deltas subdivide the same way).
+let ccTopoCache = null;
+export function ccTopology(QV, nV) {
+  if (ccTopoCache && ccTopoCache.QV === QV) return ccTopoCache;
   const F = QV.length / 4;
   const edgeId = new Map(), eA = [], eB = [], eF0 = [], eF1 = [];
   const fe = new Int32Array(F * 4);
@@ -274,28 +301,32 @@ function catmullClark(pos, QV, QT, VT, SI8, SW8, nV, FL) {
     if (e === undefined) { e = eA.length; edgeId.set(key, e); eA.push(a); eB.push(b); eF0.push(f); eF1.push(-1); } else eF1[e] = f;
     fe[f * 4 + k] = e;
   }
-  const E = eA.length, nW = nV + E + F;
-  const P = new Float32Array(nW * 3);
-  // face points
+  const E = eA.length;
+  const val = new Int32Array(nV), nf = new Int32Array(nV), nb = new Int32Array(nV);
+  for (let f = 0; f < F; f++) for (let k = 0; k < 4; k++) nf[QV[f * 4 + k]]++;
+  for (let e = 0; e < E; e++) { val[eA[e]]++; val[eB[e]]++; if (eF1[e] < 0) { nb[eA[e]]++; nb[eB[e]]++; } }
+  ccTopoCache = { QV, nV, F, E, eA, eB, eF0, eF1, fe, val, nf, nb, nW: nV + E + F };
+  return ccTopoCache;
+}
+// subdivided points (welded) for any per-vertex xyz array over the base vertices
+export function ccPoints(pos, T) {
+  const { QV, nV, F, E, eA, eB, eF0, eF1, val, nf, nb } = T;
+  const P = new Float32Array(T.nW * 3);
   const fp = (f) => nV + E + f;
   for (let f = 0; f < F; f++) for (let c = 0; c < 3; c++) {
     let s = 0; for (let k = 0; k < 4; k++) s += pos[QV[f * 4 + k] * 3 + c];
     P[fp(f) * 3 + c] = s / 4;
   }
-  // edge points
   for (let e = 0; e < E; e++) for (let c = 0; c < 3; c++) {
     const m = pos[eA[e] * 3 + c] + pos[eB[e] * 3 + c];
     P[(nV + e) * 3 + c] = eF1[e] < 0 ? m / 2 : (m + P[fp(eF0[e]) * 3 + c] + P[fp(eF1[e]) * 3 + c]) / 4;
   }
-  // vertex points
-  const val = new Int32Array(nV), Fs = new Float64Array(nV * 3), Rs = new Float64Array(nV * 3), nf = new Int32Array(nV);
-  const bnd = new Float64Array(nV * 3), nb = new Int32Array(nV);
-  for (let f = 0; f < F; f++) for (let k = 0; k < 4; k++) { const v = QV[f * 4 + k]; nf[v]++; for (let c = 0; c < 3; c++) Fs[v * 3 + c] += P[fp(f) * 3 + c]; }
+  const Fs = new Float64Array(nV * 3), Rs = new Float64Array(nV * 3), bnd = new Float64Array(nV * 3);
+  for (let f = 0; f < F; f++) for (let k = 0; k < 4; k++) { const v = QV[f * 4 + k]; for (let c = 0; c < 3; c++) Fs[v * 3 + c] += P[fp(f) * 3 + c]; }
   for (let e = 0; e < E; e++) {
     const a = eA[e], b = eB[e];
-    val[a]++; val[b]++;
     for (let c = 0; c < 3; c++) { const m = (pos[a * 3 + c] + pos[b * 3 + c]) / 2; Rs[a * 3 + c] += m; Rs[b * 3 + c] += m; }
-    if (eF1[e] < 0) { nb[a]++; nb[b]++; for (let c = 0; c < 3; c++) { bnd[a * 3 + c] += pos[b * 3 + c]; bnd[b * 3 + c] += pos[a * 3 + c]; } }
+    if (eF1[e] < 0) for (let c = 0; c < 3; c++) { bnd[a * 3 + c] += pos[b * 3 + c]; bnd[b * 3 + c] += pos[a * 3 + c]; }
   }
   for (let v = 0; v < nV; v++) for (let c = 0; c < 3; c++) {
     const p = pos[v * 3 + c];
@@ -303,6 +334,14 @@ function catmullClark(pos, QV, QT, VT, SI8, SW8, nV, FL) {
     else if (nb[v]) P[v * 3 + c] = nb[v] === 2 ? 0.75 * p + bnd[v * 3 + c] / 8 : p; // boundary (eye and mouth rims)
     else { const n = val[v]; P[v * 3 + c] = (Fs[v * 3 + c] / nf[v] + 2 * Rs[v * 3 + c] / n + (n - 3) * p) / n; }
   }
+  return P;
+}
+
+function catmullClark(pos, QV, QT, VT, SI8, SW8, nV, FL) {
+  const T = ccTopology(QV, nV);
+  const { F, E, eA, eB, fe, nW } = T;
+  const fp = (f) => nV + E + f;
+  const P = ccPoints(pos, T);
   // skin weights
   const SI = new Uint16Array(nW * 4), SW = new Float32Array(nW * 4);
   for (let i = 0; i < nV * 4; i++) { SI[i] = SI8[i]; SW[i] = SW8[i] / 255; }
@@ -355,7 +394,7 @@ function loadProxy(A, cat, name) {
 // Fit a proxy to the body and add it as a skinned mesh (replacing any proxy of the same kind).
 export async function attachProxy(body, cat, name, opts = {}) {
   const old = body.proxies[cat];
-  if (old) { old.removeFromParent(); old.geometry.dispose(); old.material.dispose?.(); body.extras = body.extras.filter((m) => m !== old); delete body.proxies[cat]; }
+  if (old) { old.removeFromParent(); old.geometry.dispose(); old.material.dispose?.(); body.extras = body.extras.filter((m) => m !== old); if (body.face) body.face.meshes = body.face.meshes.filter((m) => m !== old); delete body.proxies[cat]; }
   if (!name || name === 'none') return null;
   const { pos, remap, A } = body.mh;
   const P = await loadProxy(A, cat, name);
@@ -387,12 +426,14 @@ export async function attachProxy(body, cat, name, opts = {}) {
   g.setAttribute('skinWeight', new THREE.BufferAttribute(rsw, 4));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(P.index), 1));
   g.computeVertexNormals();
+  if (body.mh.shapes) { g.morphAttributes.position = proxyShapes(body.mh.shapes, P.refs, P.w, P.src, cat, body.mh.height); g.morphTargetsRelative = true; }
   const m = new THREE.SkinnedMesh(g, makeProxyMaterial(cat, e, opts));
   m.name = cat; m.frustumCulled = false; m.castShadow = cat === 'hair'; m.receiveShadow = true;
   m.renderOrder = { eyebrows: 2, eyelashes: 3, hair: 4 }[cat] || 0;
   m.bind(body.skeleton, body.mh.bindMatrix);
   body.mesh.add(m);
   body.proxies[cat] = m; body.extras.push(m);
+  if (body.face && body.mh.shapes) body.face.meshes.push(m);
   return m;
 }
 

@@ -11,6 +11,8 @@ import { OUTFITS, TOPS, BOTTOMS, SHOES, HAIR } from './clothes/outfits.js';
 import { loadGLB, setupImported, exportGLB } from './io/glb.js';
 import { buildMHBody, loadMHAssets } from './body/mhbody.js';
 import { loadClips } from './anim/mocap.js';
+import { EXPRESSIONS } from './face/arkit.js';
+import { FaceCapture, FaceTrack } from './face/capture.js';
 const clipsReady = loadClips();
 
 const q = new URLSearchParams(location.search);
@@ -98,6 +100,7 @@ const edit = {
 const fBody = gui.addFolder('Selected character — body');
 const fOut = gui.addFolder('Selected character — outfit');
 const fAct = gui.addFolder('Selected character — action');
+const fFace = gui.addFolder('Selected character — face');
 const fWorld = gui.addFolder('World');
 
 fBody.add(edit, 'preset', Object.keys(PRESETS)).onChange((p) => { Object.assign(edit, PRESETS[p], OUTFITS[p]); gui.controllersRecursive().forEach((c) => c.updateDisplay()); });
@@ -122,6 +125,30 @@ fAct.add({ rag: () => selected?.goRagdoll(new THREE.Vector3(0, 30, -60).applyAxi
 fAct.add({ up: () => selected?.recover() }, 'up').name('Get up (G)');
 fAct.add({ ex: () => exportSelected() }, 'ex').name('⬇ Export GLB');
 fAct.add({ del: () => removeSelected() }, 'del').name('✕ Remove');
+
+// face: expression presets, a few direct shapes, gaze, talking, live capture and recorded tracks
+const faceUI = { expression: 'neutral', amount: 1, talk: false, jawOpen: 0, smile: 0, blink: 0, browsUp: 0, lookX: 0, lookY: 0, mirror: true };
+const capture = new FaceCapture(); capture.onStatus = (t) => setStatus(t);
+let lastTrack = null;
+const fc = () => selected?.body.face;
+const noFace = () => { setStatus('this character has no face rig (realistic bodies at normal or fine quality have one)'); return null; };
+fFace.add(faceUI, 'expression', Object.keys(EXPRESSIONS)).onChange((v) => (fc() || noFace())?.setExpression(v, faceUI.amount));
+fFace.add(faceUI, 'amount', 0, 1, 0.01).onChange((v) => fc()?.setExpression(faceUI.expression, v));
+fFace.add(faceUI, 'talk').onChange((v) => { const f = fc(); if (f) f.talk = v ? 1 : 0; });
+const shape = (key, names) => fFace.add(faceUI, key, 0, 1, 0.01).onChange((v) => { const f = fc(); if (f) for (const n of names) f.set(n, v); });
+shape('jawOpen', ['jawOpen']); shape('smile', ['mouthSmileLeft', 'mouthSmileRight']); shape('blink', ['eyeBlinkLeft', 'eyeBlinkRight']); shape('browsUp', ['browInnerUp', 'browOuterUpLeft', 'browOuterUpRight']);
+const look = () => { const f = fc(); if (!f) return; const x = faceUI.lookX, y = faceUI.lookY;
+  f.set('eyeLookOutLeft', Math.max(0, x)); f.set('eyeLookInRight', Math.max(0, x)); f.set('eyeLookInLeft', Math.max(0, -x)); f.set('eyeLookOutRight', Math.max(0, -x));
+  for (const S of ['Left', 'Right']) { f.set('eyeLookUp' + S, Math.max(0, y)); f.set('eyeLookDown' + S, Math.max(0, -y)); } };
+fFace.add(faceUI, 'lookX', -1, 1, 0.01).name('look left/right').onChange(look);
+fFace.add(faceUI, 'lookY', -1, 1, 0.01).name('look up/down').onChange(look);
+fFace.add({ cam: () => { const f = fc() || noFace(); if (f) capture.start(f, 'webcam').catch((e) => setStatus('webcam: ' + e.message)); } }, 'cam').name('● Face capture: webcam');
+fFace.add({ vid: () => { const f = fc() || noFace(); if (!f) return; const i = document.createElement('input'); i.type = 'file'; i.accept = 'video/*'; i.onchange = () => i.files[0] && capture.start(f, i.files[0]).catch((e) => setStatus('video: ' + e.message)); i.click(); } }, 'vid').name('● Face capture: video file');
+fFace.add(faceUI, 'mirror').name('mirror (webcam)').onChange((v) => (capture.mirror = v));
+fFace.add({ rec: () => { if (capture.recording) { lastTrack = capture.record(false); setStatus(`recorded ${lastTrack?.frames.length || 0} face frames`); } else { capture.record(true); setStatus('recording face… press again to stop'); } } }, 'rec').name('⏺ Record / stop');
+fFace.add({ stop: () => { capture.stop(); setStatus('face capture stopped'); } }, 'stop').name('■ Stop capture');
+fFace.add({ play: () => { const f = fc() || noFace(); if (f && lastTrack) { f.track = new FaceTrack(lastTrack); setStatus('playing recorded face track'); } } }, 'play').name('▶ Play recording on selected');
+fFace.add({ save: () => { if (!lastTrack) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lastTrack)], { type: 'application/json' })); a.download = 'face-track.json'; a.click(); } }, 'save').name('⬇ Save recording (JSON)');
 
 fWorld.add(settings, 'layout', ['stroll', 'lineup']).onChange(relayout);
 fWorld.add(settings, 'anim', ['mocap', 'procedural']).name('animation').onChange((v) => chars.forEach((c) => c.setMocap(null, v === 'mocap')));

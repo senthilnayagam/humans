@@ -118,6 +118,7 @@ if SYS:
                            'zdepth': zdepth, 'vt': vt, 'f': f, 'tex': tex[0] if tex else None})
     print('proxies', len(ASSETS))
 
+FACE_GROUPS = {g_: need(sorted(groups[g_])) for g_ in ('joint-mouth', 'joint-l-eye', 'joint-r-eye', 'joint-jaw')}
 keep = list(range(NBODY)) + extra
 NK = len(keep)
 print('kept verts', NK, '(helpers', len(extra), ')')
@@ -331,3 +332,26 @@ if SYS:
     json.dump(meta, open(os.path.join(OUT, 'body.json'), 'w'), separators=(',', ':'))
     tot = sum(os.path.getsize(os.path.join(adir, f)) for f in os.listdir(adir))
     print('assets', len(manifest), 'files', len(os.listdir(adir)), '%.1f MB' % (tot / 1e6))
+
+# ---------------------------------------------------------------- face: MakeHuman expression units (CC0) -> face.bin
+# 34 units x 3 ethnic versions, sparse over the kept vertices: uint16 index + int16 xyz at 0.02 mm.
+# The app blends the ethnic versions, then combines units into ARKit-style shapes (src/face/face.js).
+FSTEP = 0.00002
+units = sorted({os.path.basename(f).replace('.target.gz', '') for f in glob.glob(D + 'targets/expression/units/caucasian/*.gz')})
+fparts, fmeta, foff = [], [], 0
+for race in ('african', 'asian', 'caucasian'):
+    for u_ in units:
+        rows = []
+        for l in gzip.open(D + 'targets/expression/units/%s/%s.target.gz' % (race, u_), 'rt'):
+            p_ = l.split()
+            if len(p_) == 4 and int(p_[0]) in kidx: rows.append((kidx[int(p_[0])], *[float(x) * 0.1 for x in p_[1:]]))
+        a_ = np.array(rows, np.float64)
+        ix = a_[:, 0].astype(np.uint16); dq = np.round(a_[:, 1:] / FSTEP)
+        assert np.abs(dq).max() < 32767, (u_, np.abs(dq).max())
+        b_ = ix.tobytes() + (b'\0\0' if len(ix) % 2 else b'') + dq.astype(np.int16).tobytes()
+        fmeta.append({'race': race, 'unit': u_, 'n': len(ix), 'offset': foff}); fparts.append(b_); foff += len(b_)
+        pad = (-foff) % 4; fparts.append(b'\0' * pad); foff += pad
+open(os.path.join(OUT, 'face.bin'), 'wb').write(gzip.compress(b''.join(fparts), 9))
+meta['face'] = {'step': FSTEP, 'units': units, 'targets': fmeta, 'groups': FACE_GROUPS}
+json.dump(meta, open(os.path.join(OUT, 'body.json'), 'w'), separators=(',', ':'))
+print('face.bin', os.path.getsize(os.path.join(OUT, 'face.bin')) / 1e6, 'MB,', len(fmeta), 'targets')
