@@ -112,7 +112,7 @@ export class Locomotion {
     for (const Sd of ['Left', 'Right']) {
       const side = Sd === 'Left' ? 1 : -1;
       // bring arms down from A-pose (~48°) to relaxed (~8–14° from vertical)
-      const add = (0.68 - P.fat * 0.12 - P.mus * 0.06 - (1 - P.grow) * 0.05) + Math.sin(t * 0.7 + side) * 0.01;
+      const add = (0.68 - P.fat * 0.12 - P.mus * 0.06 - (1 - P.grow) * 0.05 - (this.armOut || 0)) + Math.sin(t * 0.7 + side) * 0.01;
       const swing = side > 0 ? -sw : sw; // arms swing opposite to the same-side leg
       Q(Sd + 'Shoulder').copy(qa(Z, -side * 0.03 * moving * Math.abs(swing), tmp));
       Q(Sd + 'Arm').copy(qa(X, -swing * 0.9 - lerp(0.03, 0.08, g) * moving, tmp)).multiply(qa(Z, -side * add, tmp2));
