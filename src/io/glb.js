@@ -181,13 +181,13 @@ export function snapshotRestPose(ch) {
   const pos = ch.group.position.clone(), rot = ch.group.rotation.y;
   let snap;
   try {
-    ch.group.position.set(0, 0, 0); ch.group.rotation.y = 0;
+    ch.group.position.set(0, 0, 0); ch.group.rotation.set(0, 0, 0);
     rig.apply(ident, new THREE.Vector3());
     ch.group.updateMatrixWorld(true);
     snap = SkeletonUtils.clone(ch.group);
   } finally {
     for (const [bn, q] of savedAlign) rig.align.set(bn, q);
-    ch.group.position.copy(pos); ch.group.rotation.y = rot;
+    ch.group.position.copy(pos); ch.group.rotation.set(0, rot, 0);
     ch.update(0);
   }
   snap.traverse((o) => {
