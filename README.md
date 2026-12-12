@@ -14,7 +14,7 @@ through the same rig, animation, clothes and physics stack.
 npm install
 npm run dev        # http://localhost:5173
 ```
-three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layout=lineup`, `?body=sdf` or `?q=fine|normal|fast` to the URL.
+three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layout=lineup`, `?body=sdf`, `?anim=procedural` or `?q=fine|normal|fast` to the URL.
 
 ## Controls
 - **Click**: throw a ball. A hard hit sends a character into ragdoll, and it gets up after about 4 s.
@@ -34,7 +34,7 @@ three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layo
 | Body surface | `src/body/bodyPrims.js`, `sdf.js` | About 150 SDF primitives (ellipsoids and round cones), each owned by a bone. They blend with a symmetric log-sum-exp smooth union, which is order-independent. |
 | Mesher | `src/body/mesher.js` | Sparse 8³-block *manifold* surface nets (one vertex per surface patch per cell, with face ambiguities resolved by the asymptotic decider), shared block-face samples, dilation and Newton projection. The body is a closed 2-manifold: no open edges, and no edge shared by more than two faces. `node tools/topo-fuzz.mjs` checks random bodies. Skin weights come from a softmax over primitive distances, diffused over the mesh. Runs in a worker pool. |
 | Rig | `src/rig/rig.js` | Poses are rest-relative rotations in character space, so they drive both the procedural rig and arbitrary GLB rigs. Handles Mixamo, UE/MPFB game-engine, MakeHuman and VRM names. |
-| Animation | `src/anim/locomotion.js` | Procedural idle, walk and run with heel-strike/toe-off foot roll, plus two-bone leg IK so the feet stay planted. |
+| Animation | `src/anim/mocap.js`, `src/anim/locomotion.js` | **Motion capture** by default: Mixamo clips (idle, walk, female walk, jog, run, wave, three dances) converted by `tools/mocap/convert.mjs` into rest-relative rotations in the rig's canonical frame (`public/mocap/`, 0.75 MB), so one clip drives every body. Idle, walk, jog and run blend by speed on a shared gait phase whose rate keeps the stance foot pinned to the ground; the wave layers over the right arm; *dance* is a state of its own. *World → animation → procedural* (or `?anim=procedural`) switches to the code-driven idle/walk/run with heel-strike/toe-off foot roll and two-bone leg IK. |
 | Garments | `src/clothes/garments.js` | A region field clips the body mesh along a clean hem. The shell is offset, relaxed so it bridges hollows, given a hem rim, and skinned with the body weights. Covered body faces are hidden. |
 | Fabric | `src/clothes/fabric.js` | Procedural denim, jersey, fleece, canvas and hair textures, triplanar in bind space. |
 | Cloth | `src/physics/drape.js`, `src/physics/cloth.js` | Skirts, dress skirts and long hair run on [three-drape](https://github.com/serdarozturk/three-drape), a WebGPU port of the learned cloth solver NeDO (see Credits). Pins follow the skin; each character's coarse, invisible body copy is the collider, with the ground, the blocks and thrown balls. Browsers without WebGPU (or `?cloth=pbd`) fall back to the position-based solver in `cloth.js`, which also runs the ponytail. |
@@ -49,6 +49,7 @@ three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layo
 Mixamo characters and other Mixamo-named GLBs work the same way.
 
 ## Known limits
+- Mocap clips play as recorded: hands can still brush a skirt on the jog, and there are no transitions such as starts, stops or turns yet.
 - The realistic body is about 107k triangles (27k at *fast*); it has no hair cards, eyelashes or teeth yet, and the hair is the procedural shell.
 - Procedural (`?body=sdf`) faces are stylised, because the 4.5–7.5 mm voxels are coarse for lips and eyelids. That body is about 150–200k triangles per adult at *normal* quality, 80k at *fast*.
 - Cloth has no self-collision (three-drape can do it, but it roughly doubles the cost on moving garments, so it is off), and separate garments don't collide with each other. Exported GLBs leave out the simulated cloth and hair.
@@ -56,6 +57,10 @@ Mixamo characters and other Mixamo-named GLBs work the same way.
 - On imported GLBs, body faces under clothes aren't hidden, so very tight garments can poke through.
 
 ## Credits
+
+- **Motion capture:** animations from [Mixamo](https://www.mixamo.com) (Adobe), used under Adobe's
+  Mixamo terms in this project. `public/mocap/` holds them converted for this app only; the source
+  FBX files are not in the repository, and the clips shouldn't be extracted for reuse elsewhere.
 
 - **Realistic body:** the [MakeHuman](https://github.com/makehumancommunity/makehuman) base mesh
   (hm08), its targets and low-poly eyes, and the Mixamo rig and weights from

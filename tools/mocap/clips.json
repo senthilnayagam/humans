@@ -1,0 +1,12 @@
+{
+  "idle": { "file": "idle_breathing.fbx", "kind": "idle" },
+  "idle_happy": { "file": "happy_idle.fbx", "kind": "idle" },
+  "walk": { "file": "walk_male.fbx", "kind": "walk", "loco": true },
+  "walk_female": { "file": "walk_female.fbx", "kind": "walk", "loco": true },
+  "jog": { "file": "jog.fbx", "kind": "jog", "loco": true },
+  "run": { "file": "run.fbx", "kind": "run", "loco": true },
+  "wave": { "file": "wave.fbx", "kind": "gesture" },
+  "dance_samba": { "file": "dance_samba.fbx", "kind": "dance" },
+  "dance_hiphop": { "file": "dance_hiphop.fbx", "kind": "dance" },
+  "dance_salsa": { "file": "dance_salsa.fbx", "kind": "dance" }
+}

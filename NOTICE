@@ -1,6 +1,9 @@
 humans
 Copyright 2026 Senthil Nayagam
 
+public/mocap/ is converted from Mixamo animations (https://www.mixamo.com, Adobe) and is included
+under Adobe's Mixamo terms for use in this project; it is not licensed for extraction or reuse.
+
 public/mh/ is converted from MakeHuman assets (base mesh hm08, targets, eyes, skin masks) and the
 MPFB2 Mixamo rig and weights (https://github.com/makehumancommunity), released under CC0 1.0 by
 the MakeHuman project.

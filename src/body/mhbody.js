@@ -169,11 +169,11 @@ export async function buildMHBody(u) {
   eyes.name = 'Eyes'; eyes.frustumCulled = false; eyes.castShadow = false;
   eyes.bind(skeleton, main.bindMatrix);
 
-  // cloth collider: the unsmoothed base mesh (about 25k triangles instead of 107k), without hands
+  // cloth collider: the unsmoothed base mesh (about 25k triangles instead of 107k), without forearms, hands
   // (they snag skirts) and feet, skinned to the same skeleton and never drawn
   const nb = meta.nBody, cp = new Float32Array(pos.subarray(0, nb * 3)), csi = new Uint16Array(nb * 4), csw = new Float32Array(nb * 4);
   for (let i = 0; i < nb * 4; i++) { csi[i] = remap[A.skinIndex[i]]; csw[i] = A.skinWeight[i] / 255; }
-  const skip = bones.map((b) => /Hand|Foot|Toe/.test(b.name));
+  const skip = bones.map((b) => /ForeArm|Hand|Foot|Toe/.test(b.name)); // forearms too: a jogging fist swings through a skirt's front
   const cidx = [];
   const QV = A.quadV;
   for (let f = 0; f < QV.length; f += 4) {

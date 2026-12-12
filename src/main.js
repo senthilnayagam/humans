@@ -10,6 +10,8 @@ import { PhysicsWorld } from './physics/world.js';
 import { OUTFITS, TOPS, BOTTOMS, SHOES, HAIR } from './clothes/outfits.js';
 import { loadGLB, setupImported, exportGLB } from './io/glb.js';
 import { buildMHBody, loadMHAssets } from './body/mhbody.js';
+import { loadClips } from './anim/mocap.js';
+const clipsReady = loadClips();
 
 const q = new URLSearchParams(location.search);
 const { renderer, scene, camera, controls, sun } = createScene(document.getElementById('app'));
@@ -30,7 +32,7 @@ const chars = [];
 let selected = null;
 let drapeWorld = null; // three-drape (WebGPU) cloth; null -> position-based fallback
 const VOX = { fine: 0.0045, normal: 0.0055, fast: 0.0075 };
-const settings = { body: q.get('body') === 'sdf' ? 'procedural' : 'realistic', quality: q.get('q') || 'normal', layout: q.get('layout') || 'stroll', wind: 1.5, springs: 1, slowmo: false, colliders: false, skeleton: false, ballSpeed: 14 };
+const settings = { anim: q.get('anim') === 'procedural' ? 'procedural' : 'mocap', body: q.get('body') === 'sdf' ? 'procedural' : 'realistic', quality: q.get('q') || 'normal', layout: q.get('layout') || 'stroll', wind: 1.5, springs: 1, slowmo: false, colliders: false, skeleton: false, ballSpeed: 14 };
 
 function onHit(ch, ball, bone) {
   const v = ball.velocity;
@@ -58,6 +60,7 @@ async function spawn(preset, user = {}, outfit = null, slot = chars.length, atta
     tris = data.index.length / 3;
   }
   ch.onHit = onHit;
+  ch.setMocap(await clipsReady, settings.anim === 'mocap');
   ch.dressUp(outfit || { ...OUTFITS[preset] });
   if (attach) ch.attach(scene, pw);
   ch.stats = { tris, ms: Math.round(performance.now() - t0) };
@@ -114,13 +117,14 @@ fOut.add(edit, 'bottom', Object.keys(BOTTOMS)); fOut.addColor(edit, 'bottomColor
 fOut.add(edit, 'shoes', Object.keys(SHOES)); fOut.addColor(edit, 'shoeColor');
 fOut.add({ apply: () => redressSelected() }, 'apply').name('✓ Apply outfit (fast)');
 
-fAct.add(edit, 'state', ['idle', 'walk', 'jog', 'run', 'wave']).onChange((s) => { if (!selected) return; selected.loco.gesture = s === 'wave' ? 'wave' : null; selected.setState(s === 'wave' ? 'idle' : s); if (s === 'idle' || s === 'wave') selected.path = { type: 'still' }; else if (selected.path.type === 'still' && settings.layout === 'stroll') layoutChar(selected, chars.indexOf(selected), chars.length); });
+fAct.add(edit, 'state', ['idle', 'walk', 'jog', 'run', 'wave', 'dance']).onChange((s) => { if (!selected) return; selected.loco.gesture = s === 'wave' ? 'wave' : null; selected.setState(s === 'wave' ? 'idle' : s); if (s === 'idle' || s === 'wave' || s === 'dance') selected.path = { type: 'still' }; else if (selected.path.type === 'still' && settings.layout === 'stroll') layoutChar(selected, chars.indexOf(selected), chars.length); });
 fAct.add({ rag: () => selected?.goRagdoll(new THREE.Vector3(0, 30, -60).applyAxisAngle(new THREE.Vector3(0, 1, 0), selected.heading)) }, 'rag').name('Ragdoll (R)');
 fAct.add({ up: () => selected?.recover() }, 'up').name('Get up (G)');
 fAct.add({ ex: () => exportSelected() }, 'ex').name('⬇ Export GLB');
 fAct.add({ del: () => removeSelected() }, 'del').name('✕ Remove');
 
 fWorld.add(settings, 'layout', ['stroll', 'lineup']).onChange(relayout);
+fWorld.add(settings, 'anim', ['mocap', 'procedural']).name('animation').onChange((v) => chars.forEach((c) => c.setMocap(null, v === 'mocap')));
 fWorld.add(settings, 'body', ['realistic', 'procedural']).name('body (new builds)');
 fWorld.add(settings, 'quality', Object.keys(VOX)).name('mesh quality (new builds)');
 fWorld.add(settings, 'wind', 0, 8, 0.1).onChange((v) => { pw.clothWorld.wind.set(v, 0, v * 0.35); drapeWorld?.wind.set(v, 0, v * 0.35); });
@@ -204,6 +208,7 @@ async function importFile(file) {
     const ch = new Character({ body, P, colliders: [], user: { preset: file.name, hair: 'none' }, seed: chars.length + 1, source: 'glb' });
     setupImported(ch);
     ch.onHit = onHit;
+    ch.setMocap(await clipsReady, settings.anim === 'mocap');
     if (drapeWorld) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, body.main); }
     ch.dressUp({ top: 'none', bottom: 'none', shoes: 'barefoot' });
     ch.attach(scene, pw);

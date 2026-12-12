@@ -55,6 +55,7 @@ export class Locomotion {
   }
 
   setState(name) {
+    this.dance = name === 'dance';
     this.targetSpeed = { idle: 0, walk: this.walkSpeed, jog: (this.walkSpeed + this.runSpeed) / 2, run: this.runSpeed }[name] ?? 0;
   }
 

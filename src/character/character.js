@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Rig, canonicalName } from '../rig/rig.js';
 import { Locomotion, solveLegIK } from '../anim/locomotion.js';
+import { MocapLayer } from '../anim/mocap.js';
 import { SpringSystem } from '../physics/springs.js';
 import { Ragdoll } from '../physics/ragdoll.js';
 import { ProxySet } from '../physics/world.js';
@@ -24,7 +25,7 @@ export class Character {
     const rootBone = body.bones.find((b) => !(b.parent && b.parent.isBone));
     rootBone.traverse((o) => { if (o.isBone) ordered.push(o); });
     this.rig = new Rig(this.group, map, ordered);
-    this.loco = new Locomotion(this.rig, P, seed);
+    this.loco = new Locomotion(this.rig, P, seed); this._seed = seed;
     this.springs = new SpringSystem(this.rig, P);
     this.colliderDefs = (colliders || []).filter((c) => map[c.bone]).map((c) => ({ ...c, boneObj: map[c.bone], a: new THREE.Vector3(...c.a), b: new THREE.Vector3(...c.b) }));
     this.colliders = this.colliderDefs.map((c) => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: c.r, bone: c.bone }));
@@ -37,6 +38,12 @@ export class Character {
   }
 
   setState(s) { this.state = s; this.loco.setState(s); }
+
+  // Captured animation (Mixamo clips); `on` false falls back to the procedural gait.
+  setMocap(clips, on = true) {
+    if (clips && !this.mocap) this.mocap = new MocapLayer(this.rig, this.P, clips, this._seed || 1);
+    this.useMocap = !!(this.mocap && on);
+  }
 
   placeAt(x, z, heading = 0) { this.group.position.set(x, 0, z); this.heading = heading; this.group.rotation.set(0, heading, 0); }
 
@@ -137,14 +144,22 @@ export class Character {
     } else {
       this._move(dt);
       const { pose, feet } = this.loco.update(dt);
-      rig.worldDeltas(pose, this.deltas);
-      rig.jointPositions(this.deltas, pose.root, this.joints);
-      if (this.rig.has('LeftFoot')) {
-        for (const S of ['Left', 'Right']) solveLegIK(rig, this.deltas, this.joints, S, feet[S].pos, feet[S].pitch, feet[S].toeFlat, pose);
+      let root = pose.root;
+      if (this.mocap && this.useMocap) {
+        // captured motion: world deltas straight from the clips (the feet are in the data)
+        const m = this.mocap.update(dt, this.loco, this.loco.armOut || 0);
+        for (const [b, q] of m.deltas) { const d = this.deltas.get(b); if (d) d.copy(q); else this.deltas.set(b, q.clone()); }
+        root = m.root;
+      } else {
+        rig.worldDeltas(pose, this.deltas);
+        rig.jointPositions(this.deltas, pose.root, this.joints);
+        if (this.rig.has('LeftFoot')) {
+          for (const S of ['Left', 'Right']) solveLegIK(rig, this.deltas, this.joints, S, feet[S].pos, feet[S].pitch, feet[S].toeFlat, pose);
+        }
       }
-      if (this.ragdoll && this.ragdollBlend > 0) this.ragdoll.blendInto(this.deltas, pose.root, this.ragdollBlend);
-      rig.jointPositions(this.deltas, pose.root, this.joints);
-      this.rootOffset = pose.root;
+      if (this.ragdoll && this.ragdollBlend > 0) this.ragdoll.blendInto(this.deltas, root, this.ragdollBlend);
+      rig.jointPositions(this.deltas, root, this.joints);
+      this.rootOffset = root;
       this.group.updateMatrixWorld(true);
       if (dt > 0) this.springs.update(dt, this.deltas, this.joints, this.group);
     }
