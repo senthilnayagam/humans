@@ -4,16 +4,17 @@
 
 ![screenshot](screenshot.png)
 
-Male, female and kids, built in code with no model files. Each one is skinned to a
-Mixamo-named skeleton and wears Western casual clothes, with cloth, ragdoll,
-jiggle and world physics. Imported rigged GLBs run through the same rig,
-animation, clothes and physics stack.
+Male, female and kids, skinned to a Mixamo-named skeleton, wearing Western casual clothes, with
+cloth, ragdoll, jiggle and world physics. By default the bodies are the **MakeHuman base mesh**
+(CC0) shaped by its age, gender, muscle, weight, height and ethnic-mix targets; `?body=sdf` (or
+*World → body*) switches to the original bodies built entirely in code. Imported rigged GLBs run
+through the same rig, animation, clothes and physics stack.
 
 ```
 npm install
 npm run dev        # http://localhost:5173
 ```
-three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layout=lineup` or `?q=fine|normal|fast` to the URL.
+three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layout=lineup`, `?body=sdf` or `?q=fine|normal|fast` to the URL.
 
 ## Controls
 - **Click**: throw a ball. A hard hit sends a character into ragdoll, and it gets up after about 4 s.
@@ -27,6 +28,7 @@ three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layo
 ## How it works
 | Part | File | Notes |
 |---|---|---|
+| Realistic body | `src/body/mhbody.js`, `src/materials/mhskin.js`, `tools/mh/convert.py` | The MakeHuman base mesh with its Mixamo rig and weights (from MPFB2, CC0). The macro targets (ethnic mix × gender × age, muscle × weight, height, breast) are packed by `convert.py` into a 96-vector SVD basis quantised to 0.1 mm (`public/mh/body.bin`, 2.3 MB; under 0.6 mm from the exact blend). The app blends them with MakeHuman's own weighting, places the joints from the shaped vertices, applies one level of Catmull-Clark (*fast* skips it) and paints lips, brows and nails into a UV texture for the chosen skin tone. Garments are built over a copy with the nipples flattened. |
 | Proportions | `src/body/params.js` | Model of age and sex (heads-tall curve, limb ratios, girths). Indian skin-tone ramp. |
 | Skeleton | `src/body/skeleton.js` | Mixamo bone names in an A-pose with identity rest rotations. Adds spring bones for breasts, belly and glutes. |
 | Body surface | `src/body/bodyPrims.js`, `sdf.js` | About 150 SDF primitives (ellipsoids and round cones), each owned by a bone. They blend with a symmetric log-sum-exp smooth union, which is order-independent. |
@@ -47,13 +49,19 @@ three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layo
 Mixamo characters and other Mixamo-named GLBs work the same way.
 
 ## Known limits
-- Procedural faces are stylised, because the 4.5–7.5 mm voxels are coarse for lips and eyelids. Use a GLB for close-up realism.
-- The body is about 150–200k triangles per adult at *normal* quality. *fast* gives about 80k.
+- The realistic body is about 107k triangles (27k at *fast*); it has no hair cards, eyelashes or teeth yet, and the hair is the procedural shell.
+- Procedural (`?body=sdf`) faces are stylised, because the 4.5–7.5 mm voxels are coarse for lips and eyelids. That body is about 150–200k triangles per adult at *normal* quality, 80k at *fast*.
 - Cloth has no self-collision (three-drape can do it, but it roughly doubles the cost on moving garments, so it is off), and separate garments don't collide with each other. Exported GLBs leave out the simulated cloth and hair.
 - three-drape needs WebGPU (recent Chrome, Edge and Safari). Its cost grows with simulated vertices: three garments are about 1 200 vertices.
 - On imported GLBs, body faces under clothes aren't hidden, so very tight garments can poke through.
 
 ## Credits
+
+- **Realistic body:** the [MakeHuman](https://github.com/makehumancommunity/makehuman) base mesh
+  (hm08), its targets and low-poly eyes, and the Mixamo rig and weights from
+  [MPFB2](https://github.com/makehumancommunity/mpfb2), all released under CC0 1.0 by the
+  MakeHuman project (Data Collection AB, Joel Palmius, Jonas Hauquier). Converted by
+  `tools/mh/convert.py` into `public/mh/`.
 
 - **Cloth simulation:** [three-drape](https://github.com/serdarozturk/three-drape) by Serdar Öztürk
   (Apache-2.0), vendored unmodified in `src/vendor/three-drape/` with its `LICENSE` and `NOTICE`,

@@ -1,6 +1,10 @@
 humans
 Copyright 2026 Senthil Nayagam
 
+public/mh/ is converted from MakeHuman assets (base mesh hm08, targets, eyes, skin masks) and the
+MPFB2 Mixamo rig and weights (https://github.com/makehumancommunity), released under CC0 1.0 by
+the MakeHuman project.
+
 This project includes three-drape (https://github.com/serdarozturk/three-drape),
 Copyright 2026 Serdar Öztürk, licensed under the Apache License, Version 2.0.
 It is vendored unmodified in src/vendor/three-drape/, with its LICENSE and NOTICE.
