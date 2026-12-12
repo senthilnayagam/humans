@@ -1,0 +1,127 @@
+// Factory panel: Character, Costume and Motion tabs. Free text goes to Claude when an API key is
+// set (kept in this browser only), otherwise to the offline parsers; every result is plain JSON
+// that can be edited, saved and loaded.
+import { characterSchema, fromSpec, parseOffline, askClaude, CHARACTER_SYSTEM, LOOKS, EYES } from './spec.js';
+import { ScenePlayer, parseSceneOffline, sceneSchema, SCENE_SYSTEM } from './scene.js';
+import { POSES } from '../anim/poses.js';
+import { EXPRESSIONS } from '../face/arkit.js';
+import { clothesCatalog } from '../body/mhbody.js';
+
+const css = `
+#fx{position:fixed;left:10px;top:52px;width:360px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:rgba(24,24,28,.94);color:#e9e7e2;font:12px/1.4 system-ui,sans-serif;border-radius:8px;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+#fx.min .body{display:none} #fx header{display:flex;align-items:center;gap:4px;padding:6px 8px;border-bottom:1px solid #3a3a40;cursor:default}
+#fx header b{flex:1;font-size:13px} #fx .tabs button{background:none;border:0;color:#bbb;padding:4px 8px;border-radius:4px;cursor:pointer} #fx .tabs button.on{background:#3a3a44;color:#fff}
+#fx .body{overflow:auto;padding:8px} #fx textarea{width:100%;box-sizing:border-box;background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:6px;font:12px system-ui;resize:vertical}
+#fx textarea.json{font:11px ui-monospace,monospace;min-height:120px} #fx .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+#fx button.b{background:#4a5bd8;color:#fff;border:0;border-radius:4px;padding:5px 9px;cursor:pointer} #fx button.g{background:#3a3a44;color:#eee;border:0;border-radius:4px;padding:5px 9px;cursor:pointer}
+#fx .note{color:#aab;font-size:11px;margin:4px 0} #fx .slot{margin:6px 0} #fx .slot h4{margin:6px 0 3px;font-size:11px;text-transform:uppercase;color:#99a;letter-spacing:.05em}
+#fx .grid{display:flex;flex-wrap:wrap;gap:4px} #fx .it{width:62px;cursor:pointer;text-align:center;font-size:9px;color:#ccd;border:2px solid transparent;border-radius:4px;overflow:hidden}
+#fx .it img{width:58px;height:58px;display:block;margin:auto;background:#222} #fx .it.on{border-color:#7c8cff} #fx input[type=text],#fx input[type=password],#fx select{background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:3px 5px}
+#fx label{display:flex;align-items:center;gap:6px;margin:3px 0}`;
+
+export function mountFactory(app) {
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'fx';
+  el.innerHTML = `<header><b>Factory</b><span class="tabs"><button data-t="char" class="on">Character</button><button data-t="cost">Costume</button><button data-t="mot">Motion</button><button data-t="key">⚙</button></span><button class="g" id="fxMin">–</button></header><div class="body"></div>`;
+  document.body.appendChild(el);
+  el.querySelector('#fxMin').onclick = () => el.classList.toggle('min');
+  const body = el.querySelector('.body');
+  const store = { key: localStorage.getItem('fx.key') || '', model: localStorage.getItem('fx.model') || 'claude-sonnet-5-5' };
+  const player = new ScenePlayer({ chars: app.chars, camera: app.camera, controls: app.controls });
+  app.player = player;
+  let catalog = [];
+  clothesCatalog().then((c) => { catalog = c; if (tab === 'cost') render(); });
+  let tab = 'char', lastSpec = null, lastScene = null;
+  const status = (t) => app.setStatus(t);
+  const thumbUrl = (name) => `${import.meta.env.BASE_URL}mh/assets/clothes-${name}-thumb.jpg`;
+  const download = (obj, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' })); a.download = name; a.click(); };
+  const upload = (cb) => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => cb(JSON.parse(await i.files[0].text())); i.click(); };
+
+  async function characterFromText(text) {
+    if (store.key) {
+      status('asking Claude for a character…');
+      return askClaude({ key: store.key, model: store.model, system: CHARACTER_SYSTEM, prompt: text, tool: { name: 'make_character', description: 'Create a character spec', input_schema: characterSchema(catalog) } });
+    }
+    return parseOffline(text, catalog);
+  }
+  async function build(spec, replace) {
+    lastSpec = spec;
+    const { preset, user, outfit, expression } = fromSpec(spec);
+    const ch = await app.spawnFromSpec(preset, user, outfit, replace);
+    ch.body.face?.setExpression(expression);
+    status(`built ${spec.name || preset}${spec.notes ? ' — ' + spec.notes : ''}`);
+    render();
+  }
+
+  function render() {
+    el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
+    if (tab === 'char') {
+      body.innerHTML = `<div class="note">Describe a character: age, look, build, hair, clothes, mood.${store.key ? ' Claude writes the spec.' : ' No API key set: a simple offline parser is used (set a key under ⚙ for Claude).'}</div>
+        <textarea id="fxText" rows="4" placeholder="65-year-old Tamil fisherman, thin, grey stubble, white shirt and lungi, tired"></textarea>
+        <div class="row"><button class="b" id="fxAdd">＋ Generate new</button><button class="g" id="fxRep">⟳ Replace selected</button></div>
+        <div class="note">Spec (edit and rebuild, or save for later):</div><textarea class="json" id="fxSpec">${lastSpec ? JSON.stringify(lastSpec, null, 1) : ''}</textarea>
+        <div class="row"><button class="g" id="fxBuild">Build from JSON</button><button class="g" id="fxSave">⬇ Save</button><button class="g" id="fxLoad">⬆ Load</button></div>
+        <div class="note">Looks: ${Object.keys(LOOKS).join(', ')}. Eyes: ${EYES.join(', ')}.</div>`;
+      const go = async (replace) => { try { const spec = await characterFromText(body.querySelector('#fxText').value); await build(spec, replace); } catch (e) { status('factory: ' + e.message); } };
+      body.querySelector('#fxAdd').onclick = () => go(false);
+      body.querySelector('#fxRep').onclick = () => go(true);
+      body.querySelector('#fxBuild').onclick = () => { try { build(JSON.parse(body.querySelector('#fxSpec').value), true); } catch (e) { status('spec: ' + e.message); } };
+      body.querySelector('#fxSave').onclick = () => lastSpec && download(lastSpec, (lastSpec.name || 'character').replace(/\W+/g, '_') + '.json');
+      body.querySelector('#fxLoad').onclick = () => upload((s) => build(s, false));
+    } else if (tab === 'cost') {
+      const ch = app.selected();
+      const worn = new Set(ch?.outfit?.wear || []);
+      const slots = {};
+      for (const c of catalog) (slots[c.slot] ||= []).push(c);
+      body.innerHTML = `<div class="note">${ch?.body.isMH ? 'Click items to dress the selected character (one per slot; a suit or dress replaces top and bottom).' : 'Select a realistic-body character.'}</div>
+        <div class="row"><button class="g" id="fxStrip">Remove all</button><button class="g" id="fxSaveC">⬇ Save costume</button><button class="g" id="fxLoadC">⬆ Load costume</button></div>` +
+        Object.entries(slots).map(([s, items]) => `<div class="slot"><h4>${s}</h4><label>tint <input type="color" data-tint="${s}" value="${(ch?.outfit?.tints || {})[s] || '#ffffff'}"></label><div class="grid">${items.map((c) => `<div class="it ${worn.has(c.name) ? 'on' : ''}" data-n="${c.name}" data-s="${s}" title="${c.label}"><img loading="lazy" src="${thumbUrl(c.name)}" onerror="this.style.visibility='hidden'">${c.label.slice(0, 22)}</div>`).join('')}</div></div>`).join('');
+      const apply = (wear, tints) => { const c = app.selected(); if (!c?.body.isMH) return; c.dressUp({ ...c.outfit, top: 'none', bottom: 'none', shoes: 'barefoot', wear, tints }); c.dressed?.then(render); };
+      body.querySelectorAll('.it').forEach((d) => d.onclick = () => {
+        const c = app.selected(); if (!c) return;
+        const s = d.dataset.s, n = d.dataset.n, bySlot = Object.fromEntries((c.outfit.wear || []).map((w) => [catalog.find((x) => x.name === w)?.slot, w]));
+        if (bySlot[s] === n) delete bySlot[s]; else bySlot[s] = n;
+        if (s === 'suit') { delete bySlot.top; delete bySlot.bottom; delete bySlot.dress; }
+        if (s === 'dress') { delete bySlot.top; delete bySlot.bottom; delete bySlot.suit; }
+        if (s === 'top' || s === 'bottom') { delete bySlot.suit; delete bySlot.dress; }
+        apply(Object.values(bySlot).filter(Boolean), c.outfit.tints || {});
+      });
+      body.querySelectorAll('[data-tint]').forEach((i) => i.onchange = () => { const c = app.selected(); if (!c) return; apply(c.outfit.wear || [], { ...(c.outfit.tints || {}), [i.dataset.tint]: i.value }); });
+      body.querySelector('#fxStrip').onclick = () => apply([], {});
+      body.querySelector('#fxSaveC').onclick = () => { const c = app.selected(); c && download({ wear: c.outfit.wear || [], tints: c.outfit.tints || {} }, 'costume.json'); };
+      body.querySelector('#fxLoadC').onclick = () => upload((j) => apply(j.wear || [], j.tints || {}));
+    } else if (tab === 'mot') {
+      body.innerHTML = `<div class="note">Describe the action for the characters in the set (by number: character 1, 2…). ${store.key ? 'Claude writes the timeline and camera.' : 'Offline parser: walk, run, wave, dance, talk, poses, expressions.'}</div>
+        <textarea id="fxMot" rows="4" placeholder="Character 1 walks to the centre, waves at character 2 and smiles. Character 2 turns, puts hands on hips and laughs. Slow push-in on character 1."></textarea>
+        <div class="row"><button class="b" id="fxGen">Generate scene</button><button class="g" id="fxPlay">▶ Play</button><button class="g" id="fxStop">■ Stop</button></div>
+        <textarea class="json" id="fxScene">${lastScene ? JSON.stringify(lastScene, null, 1) : ''}</textarea>
+        <div class="row"><button class="g" id="fxLoadJ">Use JSON</button><button class="g" id="fxSaveS">⬇ Save scene</button><button class="g" id="fxLoadS">⬆ Load scene</button></div>
+        <div class="slot"><h4>Pose the selected character</h4><div class="row">${Object.keys(POSES).map((p) => `<button class="g" data-p="${p}">${p}</button>`).join('')}<button class="g" data-p="">release</button></div></div>
+        <div class="slot"><h4>Expression</h4><div class="row">${Object.keys(EXPRESSIONS).map((p) => `<button class="g" data-e="${p}">${p}</button>`).join('')}</div></div>`;
+      const set = (s) => { lastScene = s; player.load(s); body.querySelector('#fxScene').value = JSON.stringify(s, null, 1); status(`scene ready: ${s.duration}s, ${s.actors.length} actor(s)${s.notes ? ' — ' + s.notes : ''}`); };
+      body.querySelector('#fxGen').onclick = async () => {
+        const text = body.querySelector('#fxMot').value;
+        try {
+          if (store.key) { status('asking Claude for a scene…'); set(await askClaude({ key: store.key, model: store.model, system: SCENE_SYSTEM + `\nThere are ${app.chars.length} characters: ` + app.chars.map((c, i) => `${i}: ${c.user.name || c.user.preset} (age ${c.user.age})`).join(', '), prompt: text, tool: { name: 'make_scene', description: 'Create a scene timeline', input_schema: sceneSchema() } })); }
+          else set(parseSceneOffline(text, app.chars.length));
+        } catch (e) { status('motion: ' + e.message); }
+      };
+      body.querySelector('#fxPlay').onclick = () => { if (!player.scene && lastScene) player.load(lastScene); app.setLayoutFree(); player.play(); };
+      body.querySelector('#fxStop').onclick = () => player.stop();
+      body.querySelector('#fxLoadJ').onclick = () => { try { set(JSON.parse(body.querySelector('#fxScene').value)); } catch (e) { status('scene: ' + e.message); } };
+      body.querySelector('#fxSaveS').onclick = () => lastScene && download(lastScene, 'scene.json');
+      body.querySelector('#fxLoadS').onclick = () => upload(set);
+      body.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { const c = app.selected(); if (!c) return; c.path = { type: 'still' }; c.setState('idle'); c.setPose(b.dataset.p || null); });
+      body.querySelectorAll('[data-e]').forEach((b) => b.onclick = () => app.selected()?.body.face?.setExpression(b.dataset.e));
+    } else {
+      body.innerHTML = `<div class="note">Claude API key (stored only in this browser's localStorage; sent only to api.anthropic.com). Without one, the offline parsers are used.</div>
+        <label>key <input type="password" id="fxKey" value="${store.key}" style="flex:1"></label><label>model <input type="text" id="fxModel" value="${store.model}" style="flex:1"></label>
+        <div class="row"><button class="b" id="fxKeySave">Save</button><button class="g" id="fxKeyClear">Clear key</button></div>`;
+      body.querySelector('#fxKeySave').onclick = () => { store.key = body.querySelector('#fxKey').value.trim(); store.model = body.querySelector('#fxModel').value.trim() || 'claude-sonnet-5-5'; localStorage.setItem('fx.key', store.key); localStorage.setItem('fx.model', store.model); status('factory: settings saved'); };
+      body.querySelector('#fxKeyClear').onclick = () => { store.key = ''; localStorage.removeItem('fx.key'); render(); };
+    }
+  }
+  el.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; render(); });
+  render();
+  return { player, render, onSelect: () => { if (tab === 'cost') render(); } };
+}

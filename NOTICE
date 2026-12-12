@@ -4,7 +4,9 @@ Copyright 2026 Senthil Nayagam
 public/mocap/ is converted from Mixamo animations (https://www.mixamo.com, Adobe) and is included
 under Adobe's Mixamo terms for use in this project; it is not licensed for extraction or reuse.
 
-public/mh/ is converted from MakeHuman assets (base mesh hm08, targets, eyes, skin masks) and the
+public/mh/ is converted from MakeHuman assets (base mesh hm08, targets incl. expression units, eyes,
+skins, hair, eyebrows, eyelashes, teeth, tongue, system clothes, and the CC0 community packs dress01,
+pants01, shirts01, skirts01, shoes01, hats01, glasses01, bodyparts05, suits01) and the
 MPFB2 Mixamo rig and weights (https://github.com/makehumancommunity), released under CC0 1.0 by
 the MakeHuman project.
 
@@ -19,3 +21,6 @@ Copyright Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin and Anka He Chen
 public/nedo-48.bin is the width-48 network distributed with three-drape (trained with NeDO's
 training code and data). The NeDO checkpoint was trained on data from HOOD, ContourCraft and
 VTO-Dataset; check the terms of those sources before commercial use.
+
+Face capture uses MediaPipe Tasks Vision (Apache-2.0, Google), installed from npm; its wasm runtime and
+face_landmarker model are fetched at run time.

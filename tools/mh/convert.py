@@ -80,7 +80,7 @@ eye_src = need(eye_map)
 ASSETS = []
 if SYS:
     def parse_mhclo(path):
-        refs, scale, zdepth, on = [], {}, 50, False
+        refs, scale, zdepth, on, dl, dels = [], {}, 50, False, False, []
         for l in open(path):
             p = l.split()
             if not p or p[0].startswith('#'): continue
@@ -90,9 +90,17 @@ if SYS:
                 else: refs.append(([int(p[0])] * 3, [1.0, 0, 0], [0.0, 0, 0]))
                 continue
             if p[0] in ('delete_verts', 'weights', 'offsets'): on = False
+            if p[0] == 'delete_verts': dl = True; continue
+            if dl and re.match(r'^\d', p[0]):
+                j = 0
+                while j < len(p):
+                    if j + 2 < len(p) and p[j + 1] == '-': dels.extend(range(int(p[j]), int(p[j + 2]) + 1)); j += 3
+                    else: dels.append(int(p[j])); j += 1
+                continue
+            if p[0] != 'delete_verts': dl = False
             if p[0] in ('x_scale', 'y_scale', 'z_scale'): scale[p[0][0]] = (int(p[1]), int(p[2]), float(p[3]))
             if p[0] == 'z_depth': zdepth = int(p[1])
-        return refs, scale, zdepth
+        return refs, scale, zdepth, [d for d in dels if d < NBODY]
     def parse_obj(path):
         v, vt, f = 0, [], []
         for l in open(path):
@@ -105,15 +113,24 @@ if SYS:
     CATS = [('hair', ['afro01', 'bob01', 'bob02', 'braid01', 'long01', 'ponytail01', 'short01', 'short02', 'short03', 'short04']),
             ('eyebrows', ['eyebrow%03d' % i for i in range(1, 13)]), ('eyelashes', ['eyelashes01', 'eyelashes02', 'eyelashes03', 'eyelashes04']),
             ('teeth', ['teeth_base']), ('tongue', ['tongue01'])]
-    for cat, names in CATS:
-        for nm in names:
-            d = os.path.join(SYS, cat, nm)
+    jobs = [(cat, nm, os.path.join(SYS, cat, nm), None) for cat, names in CATS for nm in names]
+    CLOTHES = json.load(open(os.path.join(os.path.dirname(__file__), 'clothes.json')))
+    for nm, c in CLOTHES.items():
+        for root in (os.path.join(SYS, 'clothes'), os.path.join(SYS, '..', 'mhpacks', 'x', 'clothes'), '/tmp/mhpacks/x/clothes'):
+            if os.path.isdir(os.path.join(root, nm)): jobs.append(('clothes', nm, os.path.join(root, nm), c)); break
+    for cat, nm, d, cinfo in jobs:
             mh = glob.glob(d + '/*.mhclo')[0]
-            refs, scale, zdepth = parse_mhclo(mh)
+            refs, scale, zdepth, dels = parse_mhclo(mh)
             nv, vt, f = parse_obj(glob.glob(d + '/*.obj')[0])
             assert nv == len(refs), (nm, nv, len(refs))
-            tex = [t for t in glob.glob(d + '/*.png') if 'normal' not in t and 'bump' not in t]
-            ASSETS.append({'cat': cat, 'name': nm, 'refs': [(need(r), w, o) for r, w, o in refs],
+            tex = [t for t in glob.glob(d + '/*.png') if 'normal' not in t and 'bump' not in t and '_ao' not in t]
+            mm = glob.glob(d + '/*.mhmat')
+            if mm:
+                for l in open(mm[0]):
+                    if l.startswith('diffuseTexture'):
+                        f_ = os.path.join(d, os.path.basename(l.split(None, 1)[1].strip()))
+                        if os.path.exists(f_): tex = [f_]
+            ASSETS.append({'dir': d, 'cat': cat, 'name': nm, 'slot': cinfo['slot'] if cinfo else cat, 'label': cinfo['label'] if cinfo else nm, 'dels': dels, 'refs': [(need(r), w, o) for r, w, o in refs],
                            'scale': {k: (need([a])[0], need([b])[0], den) for k, (a, b, den) in scale.items()},
                            'zdepth': zdepth, 'vt': vt, 'f': f, 'tex': tex[0] if tex else None})
     print('proxies', len(ASSETS))
@@ -296,17 +313,23 @@ if SYS:
                 if k not in key: key[k] = len(src); src.append(vi); uvs.append(a['vt'][ti] if a['vt'] else [0, 0])
                 ids.append(key[k])
             for i in range(1, len(ids) - 1): idx += [ids[0], ids[i], ids[i + 1]]
+        # compact: weights f32, offsets i16 (2e-5 m), uv i16 (/16384), index u16 when it fits
         R = np.array([r for r, w, o in a['refs']], np.uint16)
-        Wt = np.array([w for r, w, o in a['refs']], np.float32)
-        Of = np.array([o for r, w, o in a['refs']], np.float32) * 0.1  # dm -> m
-        parts = [R.tobytes(), Wt.tobytes(), Of.tobytes(), np.array(src, np.uint16).tobytes(), np.array(uvs, np.float32).tobytes(), np.array(idx, np.uint32).tobytes()]
+        Wt = np.array([w for r, w, o in a['refs']], np.float32)  # float: fits can extrapolate (weights < 0 or > 1)
+        Of = np.array([o for r, w, o in a['refs']], np.float64) * 0.1  # dm -> m
+        assert np.abs(Of).max() < 0.65, (a['name'], np.abs(Of).max())
+        Of = np.round(Of / 2e-5).astype(np.int16)
+        UV = np.array(uvs, np.float64); assert np.abs(UV).max() < 1.99, (a['name'], np.abs(UV).max())
+        UV = np.round(UV * 16384).astype(np.int16)
+        I = np.array(idx, np.uint16 if len(src) < 65536 else np.uint32)
+        parts = [R.tobytes(), Wt.tobytes(), Of.tobytes(), np.array(src, np.uint16).tobytes(), UV.tobytes(), I.tobytes(), np.array(a['dels'], np.uint16).tobytes()]
         blob = b''.join(x + b'\0' * ((-len(x)) % 4) for x in parts)
         fn = '%s-%s' % (a['cat'], a['name'])
         open(os.path.join(adir, fn + '.bin'), 'wb').write(gzip.compress(blob, 9))
         texfile = None
         if a['tex']:
             im = Image.open(a['tex']).convert('RGBA')
-            size = {'hair': 1024, 'teeth': 512, 'tongue': 256}.get(a['cat'], 256)
+            size = {'hair': 1024, 'teeth': 512, 'tongue': 256, 'clothes': 512}.get(a['cat'], 256)
             im = im.resize((size, size), Image.LANCZOS)
             if a['cat'] in ('hair', 'eyebrows', 'eyelashes'):
                 # grey strands + alpha: the app tints them with the chosen hair colour
@@ -314,10 +337,18 @@ if SYS:
                 L = Image.fromarray(np.clip(arr * (150 / max(m, 1)), 0, 255).astype(np.uint8))
                 im = Image.merge('LA', (L, im.split()[3]))
                 texfile = fn + '.webp'; im.convert('RGBA').save(os.path.join(adir, texfile), quality=86, method=6)  # grey + alpha
+            elif (np.array(im)[:, :, 3] < 250).mean() > 0.02 and a['cat'] == 'clothes':
+                texfile = fn + '.webp'; im.save(os.path.join(adir, texfile), quality=84, method=6)  # lace, sheer fabric
             else:
-                texfile = fn + '.jpg'; im.convert('RGB').save(os.path.join(adir, texfile), quality=88)
-        manifest.append({'cat': a['cat'], 'name': a['name'], 'file': fn + '.bin', 'tex': texfile, 'zdepth': a['zdepth'],
-                         'nv': len(a['refs']), 'nr': len(src), 'ni': len(idx),
+                texfile = fn + '.jpg'; im.convert('RGB').save(os.path.join(adir, texfile), quality=86)
+        thumb = None
+        th = glob.glob(os.path.join(a.get('dir', ''), '*.thumb')) if a.get('dir') else []
+        if th and a['cat'] in ('clothes', 'hair'):
+            try:
+                thumb = fn + '-thumb.jpg'; Image.open(th[0]).convert('RGB').resize((96, 96), Image.LANCZOS).save(os.path.join(adir, thumb), quality=80)
+            except Exception: thumb = None
+        manifest.append({'thumb': thumb, 'cat': a['cat'], 'name': a['name'], 'slot': a['slot'], 'label': a['label'], 'nd': len(a['dels']), 'file': fn + '.bin', 'tex': texfile, 'zdepth': a['zdepth'],
+                         'nv': len(a['refs']), 'nr': len(src), 'ni': len(idx), 'i32': len(src) >= 65536,
                          'scale': {k: list(v) for k, v in a['scale'].items()}})
     # eye colours
     for col in ('brown', 'brownlight', 'green', 'blue', 'grey', 'deepblue', 'bluegreen', 'lightblue'):

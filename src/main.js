@@ -13,6 +13,7 @@ import { buildMHBody, loadMHAssets } from './body/mhbody.js';
 import { loadClips } from './anim/mocap.js';
 import { EXPRESSIONS } from './face/arkit.js';
 import { FaceCapture, FaceTrack } from './face/capture.js';
+import { mountFactory } from './factory/ui.js';
 const clipsReady = loadClips();
 
 const q = new URLSearchParams(location.search);
@@ -71,6 +72,7 @@ async function spawn(preset, user = {}, outfit = null, slot = chars.length, atta
 }
 
 function layoutChar(ch, i, n) {
+  if (settings.layout === 'scene') return; // a factory scene places the characters
   if (settings.layout === 'lineup') {
     ch.path = { type: 'still' }; ch.placeAt((i - (n - 1) / 2) * 0.95, 0, 0, 0); ch.setState(ch.state || 'idle');
   } else {
@@ -172,6 +174,7 @@ function outfitFromEdit() {
   const { top, topColor, stripe, stripeColor, bottom, bottomColor, skirtLength, shoes, shoeColor } = edit;
   return { top, topColor, stripe, stripeColor, bottom, bottomColor, skirtLength, shoes, shoeColor };
 }
+function factoryOnSelect() { try { window.__factory?.onSelect?.(); } catch {} }
 function select(ch) {
   selected = ch;
   if (!ch) return;
@@ -179,7 +182,8 @@ function select(ch) {
   Object.assign(edit, ch.outfit || {});
   edit.state = ch.loco.gesture === 'wave' ? 'wave' : (ch.state || 'idle');
   gui.controllersRecursive().forEach((c) => c.updateDisplay());
-  setStatus(`selected: ${ch.user.preset || 'imported'}${ch.stats ? ` — ${ch.stats.tris.toLocaleString()} tris` : ''}`);
+  factoryOnSelect();
+  setStatus(`selected: ${ch.user.name || ch.user.preset || 'imported'}${ch.stats ? ` — ${ch.stats.tris.toLocaleString()} tris` : ''}`);
 }
 async function rebuildSelected() {
   if (!selected || selected.source === 'glb') return;
@@ -318,6 +322,23 @@ pw.onStep.push((h) => { for (const ch of chars) ch.stepPhysics(h, pw.clothWorld)
   window.__ready = true;
 })();
 window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, select: (i) => select(chars[i]), importFile, rebuildSelected, removeSelected };
+// factories (character / costume / motion)
+async function spawnFromSpec(preset, user, outfit, replace) {
+  const prevBody = settings.body; settings.body = 'realistic';
+  const old = replace ? selected : null;
+  const ch = await spawn(preset, user, outfit, old ? chars.indexOf(old) : chars.length, !old);
+  settings.body = prevBody;
+  if (old && chars.includes(old)) {
+    ch.attach(scene, pw); ch.springs.strength = settings.springs;
+    chars[chars.indexOf(old)] = ch; ch.group.position.copy(old.group.position); ch.heading = old.heading; ch.path = old.path; ch.setState(old.state || 'idle');
+    old.dispose();
+  } else { chars.push(ch); relayout(); }
+  select(ch); updateHelpers();
+  return ch;
+}
+const factory = mountFactory({ chars, camera, controls, setStatus, selected: () => selected, spawnFromSpec,
+  setLayoutFree: () => { settings.layout = 'scene'; } });
+window.__factory = factory;
 window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); drapeWorld?.step(1 / 60); } };
 // awaits each cloth step (the WebGPU solver is asynchronous): for tests and captures
 window.__advanceAsync = async (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); await drapeWorld?.step(1 / 60); } };
@@ -330,6 +351,7 @@ renderer.setAnimationLoop(() => {
   let dt = Math.min(0.05, clock.getDelta());
   if (settings.slowmo) dt *= 0.25;
   if (q.get('freeze') === null) {
+    factory.player.update(dt);
     for (const ch of chars) ch.update(dt);
     separateCharacters(chars);
     pw.step(dt);

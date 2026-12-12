@@ -1,5 +1,5 @@
 // Outfit presets and assembly (skinned garments + simulated cloth + hair).
-import { setMHHair } from '../body/mhbody.js';
+import { setMHHair, wearClothes, clothesHideMask } from '../body/mhbody.js';
 import { makeGarment, hideCovered } from './garments.js';
 import { makeSkirt, makeLongHair, makePonytail } from '../physics/cloth.js';
 
@@ -46,6 +46,8 @@ export function applyOutfit(ch, outfit, user) {
     setMHHair(ch.body, user.hair || 'short', hc);
     hideCovered(ch);
     ch.outfit = { ...o };
+    // MakeHuman clothes (costume factory items), one per slot; hide the skin they cover
+    ch.dressed = wearClothes(ch.body, o.wear || [], { tints: o.tints || {} }).then(async () => hideCovered(ch, undefined, await clothesHideMask(ch.body)));
     return;
   }
   const hs = PROC_HAIR[user.hair] || user.hair || 'short';

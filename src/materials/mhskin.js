@@ -100,6 +100,12 @@ export function makeProxyMaterial(cat, entry, opts = {}) {
     return new THREE.MeshStandardMaterial({ map, color: c.multiplyScalar(cat === 'eyelashes' ? 1 : 1.3), roughness: 0.8, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }
+  if (cat === 'clothes') {
+    const alpha = entry.tex && entry.tex.endsWith('.webp');
+    const z = entry.zdepth ?? 50;
+    return new THREE.MeshStandardMaterial({ map, color: new THREE.Color(opts.tint || '#ffffff'), roughness: 0.85, metalness: 0, side: THREE.DoubleSide,
+      alphaTest: alpha ? 0.5 : 0, polygonOffset: true, polygonOffsetFactor: -Math.max(0, z - 30) / 10, polygonOffsetUnits: -Math.max(0, z - 30) / 5 });
+  }
   if (cat === 'teeth') return new THREE.MeshPhysicalMaterial({ map, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3 });
   return new THREE.MeshPhysicalMaterial({ map, roughness: 0.5, sheen: 0.4, sheenColor: new THREE.Color(0.6, 0.2, 0.2) });
 }

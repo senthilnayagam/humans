@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Rig, canonicalName } from '../rig/rig.js';
 import { Locomotion, solveLegIK } from '../anim/locomotion.js';
 import { MocapLayer } from '../anim/mocap.js';
+import { POSES, poseDeltas, blendPose } from '../anim/poses.js';
 import { SpringSystem } from '../physics/springs.js';
 import { Ragdoll } from '../physics/ragdoll.js';
 import { ProxySet } from '../physics/world.js';
@@ -39,6 +40,14 @@ export class Character {
 
   setState(s) { this.state = s; this.loco.setState(s); }
 
+  // Hold a keyframe pose (name from POSES or a pose spec); null releases it.
+  setPose(p, fade = 0.4) {
+    const spec = typeof p === 'string' ? POSES[p] : p;
+    if (this.pose) this._lastPose = this.pose;
+    this.pose = spec || null; this.poseFade = fade;
+    if (spec) this._lastPose = spec;
+  }
+
   // Captured animation (Mixamo clips); `on` false falls back to the procedural gait.
   setMocap(clips, on = true) {
     if (clips && !this.mocap) this.mocap = new MocapLayer(this.rig, this.P, clips, this._seed || 1);
@@ -67,7 +76,27 @@ export class Character {
       const maxTurn = (2.4 - Math.min(1.2, this.loco.speed * 0.3)) * dt;
       this.heading += Math.max(-maxTurn, Math.min(maxTurn, dh * Math.min(1, dt * 2.5)));
     }
-    if (v > 0.001 && p.type !== 'still') {
+    if (p.type === 'goto') {
+      const pos = this.group.position;
+      const to = _v.set(p.target.x - pos.x, 0, p.target.z - pos.z);
+      const dist = to.length();
+      if (dist < 0.12 + v * 0.25) {
+        this.path = { type: 'still' }; this.setState('idle');
+        if (p.face !== undefined) this.faceTo = p.face;
+        p.onArrive?.();
+      } else {
+        const dir = _v2.copy(to).normalize(); this._avoid(dir);
+        const want = Math.atan2(dir.x, dir.z);
+        let dh = want - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+        const maxTurn = (2.6 - Math.min(1.2, v * 0.3)) * dt;
+        this.heading += Math.max(-maxTurn, Math.min(maxTurn, dh * Math.min(1, dt * 4)));
+      }
+    }
+    if (this.path.type === 'still' && this.faceTo !== undefined && this.faceTo !== null) {
+      let dh = this.faceTo - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      if (Math.abs(dh) < 0.01) this.faceTo = null; else this.heading += Math.max(-2 * dt, Math.min(2 * dt, dh));
+    }
+    if (v > 0.001 && this.path.type !== 'still') {
       this.group.position.x += Math.sin(this.heading) * v * dt;
       this.group.position.z += Math.cos(this.heading) * v * dt;
     }
@@ -155,6 +184,22 @@ export class Character {
         rig.jointPositions(this.deltas, pose.root, this.joints);
         if (this.rig.has('LeftFoot')) {
           for (const S of ['Left', 'Right']) solveLegIK(rig, this.deltas, this.joints, S, feet[S].pos, feet[S].pitch, feet[S].toeFlat, pose);
+        }
+      }
+      // keyframe pose (previz): fades in/out over the animation
+      const want = this.pose ? 1 : 0;
+      this.poseW = (this.poseW || 0) + Math.max(-dt / (this.poseFade || 0.4), Math.min(dt / (this.poseFade || 0.4), want - (this.poseW || 0)));
+      const ps = this.pose || this._lastPose;
+      if (ps && this.poseW > 1e-3) {
+        const w = this.poseW * this.poseW * (3 - 2 * this.poseW);
+        this._pd = poseDeltas(rig, ps, this.deltas, this._pd);
+        blendPose(rig, this.deltas, this._pd, ps.mask || 'full', w);
+        if (ps.root) {
+          const hy = rig.restOf('Hips').y;
+          root = root.clone();
+          root.y -= (ps.root.drop || 0) * hy * w;
+          root.z += (ps.root.back || 0) * hy * w;
+          if (ps.root.lie) { const hips = rig.bone('Hips'); const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2 * w); for (const [b, d] of this.deltas) d.premultiply(q); root.z -= hy * 0.6 * w; }
         }
       }
       if (this.ragdoll && this.ragdollBlend > 0) this.ragdoll.blendInto(this.deltas, root, this.ragdollBlend);

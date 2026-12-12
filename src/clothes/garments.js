@@ -316,7 +316,7 @@ export function makeGarment(character, type, opts = {}) {
 }
 
 // Remove body triangles fully hidden by opaque garments (avoids poke-through).
-export function hideCovered(character, margin) {
+export function hideCovered(character, margin, extra = null) {
   const src = character.bodySource;
   if (src?.glb && !src.renderMap) return; // imported meshes keep their own topology
   const map = src?.renderMap; // render vertex -> welded body-source vertex (MakeHuman bodies)
@@ -333,6 +333,8 @@ export function hideCovered(character, margin) {
     if (!val || gm.userData.type.startsWith('hair')) continue;
     for (let i = 0; i < nV; i++) if (val[i] < -m) covered[i] = 1;
   }
+  // skin under MakeHuman clothes (their delete lists, as welded-vertex flags)
+  if (extra) for (let i = 0; i < nV; i++) if (extra[i * 3] > 0.99) covered[i] = 1;
   const cov = map ? (i) => map[i] >= 0 && covered[map[i]] : (i) => covered[i];
   const keep = [];
   for (let f = 0; f < full.length; f += 3) if (!(cov(full[f]) && cov(full[f + 1]) && cov(full[f + 2]))) keep.push(full[f], full[f + 1], full[f + 2]);

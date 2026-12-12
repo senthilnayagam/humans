@@ -1,0 +1,472 @@
+{
+ "fedora01": {
+  "slot": "hat",
+  "label": "fedora01",
+  "pack": "makehuman_system_assets"
+ },
+ "fedora_cocked": {
+  "slot": "hat",
+  "label": "fedora cocked",
+  "pack": "makehuman_system_assets"
+ },
+ "female_casualsuit01": {
+  "slot": "suit",
+  "label": "female casualsuit01",
+  "pack": "makehuman_system_assets"
+ },
+ "female_casualsuit02": {
+  "slot": "suit",
+  "label": "female casualsuit02",
+  "pack": "makehuman_system_assets"
+ },
+ "female_elegantsuit01": {
+  "slot": "suit",
+  "label": "female elegantsuit01",
+  "pack": "makehuman_system_assets"
+ },
+ "female_sportsuit01": {
+  "slot": "suit",
+  "label": "female sportsuit01",
+  "pack": "makehuman_system_assets"
+ },
+ "male_casualsuit01": {
+  "slot": "suit",
+  "label": "male casualsuit01",
+  "pack": "makehuman_system_assets"
+ },
+ "male_casualsuit02": {
+  "slot": "suit",
+  "label": "male casualsuit02",
+  "pack": "makehuman_system_assets"
+ },
+ "male_casualsuit03": {
+  "slot": "suit",
+  "label": "male casualsuit03",
+  "pack": "makehuman_system_assets"
+ },
+ "male_casualsuit04": {
+  "slot": "suit",
+  "label": "male casualsuit04",
+  "pack": "makehuman_system_assets"
+ },
+ "male_casualsuit05": {
+  "slot": "suit",
+  "label": "male casualsuit05",
+  "pack": "makehuman_system_assets"
+ },
+ "male_casualsuit06": {
+  "slot": "suit",
+  "label": "male casualsuit06",
+  "pack": "makehuman_system_assets"
+ },
+ "male_elegantsuit01": {
+  "slot": "suit",
+  "label": "male elegantsuit01",
+  "pack": "makehuman_system_assets"
+ },
+ "male_worksuit01": {
+  "slot": "suit",
+  "label": "male worksuit01",
+  "pack": "makehuman_system_assets"
+ },
+ "shoes01": {
+  "slot": "shoes",
+  "label": "shoes01",
+  "pack": "makehuman_system_assets"
+ },
+ "shoes02": {
+  "slot": "shoes",
+  "label": "shoes02",
+  "pack": "makehuman_system_assets"
+ },
+ "shoes03": {
+  "slot": "shoes",
+  "label": "shoes03",
+  "pack": "makehuman_system_assets"
+ },
+ "shoes04": {
+  "slot": "shoes",
+  "label": "shoes04",
+  "pack": "makehuman_system_assets"
+ },
+ "shoes05": {
+  "slot": "shoes",
+  "label": "shoes05",
+  "pack": "makehuman_system_assets"
+ },
+ "shoes06": {
+  "slot": "shoes",
+  "label": "shoes06",
+  "pack": "makehuman_system_assets"
+ },
+ "aethelraed_flapper_dress": {
+  "slot": "dress",
+  "label": "flapper dress",
+  "pack": "community"
+ },
+ "aethelraed_unraed_cloche_hat": {
+  "slot": "hat",
+  "label": "unraed cloche hat",
+  "pack": "community"
+ },
+ "cortu_cargo_pants": {
+  "slot": "bottom",
+  "label": "cargo pants",
+  "pack": "community"
+ },
+ "cortu_floppy_overknee_shoes": {
+  "slot": "shoes",
+  "label": "floppy overknee shoes",
+  "pack": "community"
+ },
+ "cortu_jeans_shorts": {
+  "slot": "bottom",
+  "label": "jeans shorts",
+  "pack": "community"
+ },
+ "cortu_t-bar": {
+  "slot": "shoes",
+  "label": "t bar",
+  "pack": "community"
+ },
+ "culturalibre_hero_boots_1": {
+  "slot": "shoes",
+  "label": "hero boots 1",
+  "pack": "community"
+ },
+ "culturalibre_hero_boots_2": {
+  "slot": "shoes",
+  "label": "hero boots 2",
+  "pack": "community"
+ },
+ "culturalibre_hero_boots_3": {
+  "slot": "shoes",
+  "label": "hero boots 3",
+  "pack": "community"
+ },
+ "culturalibre_hero_boots_4": {
+  "slot": "shoes",
+  "label": "hero boots 4",
+  "pack": "community"
+ },
+ "culturalibre_hero_boots_5": {
+  "slot": "shoes",
+  "label": "hero boots 5",
+  "pack": "community"
+ },
+ "culturalibre_heroine_boots_1": {
+  "slot": "shoes",
+  "label": "heroine boots 1",
+  "pack": "community"
+ },
+ "culturalibre_heroine_boots_2": {
+  "slot": "shoes",
+  "label": "heroine boots 2",
+  "pack": "community"
+ },
+ "culturalibre_heroine_boots_3": {
+  "slot": "shoes",
+  "label": "heroine boots 3",
+  "pack": "community"
+ },
+ "culturalibre_heroine_boots_4": {
+  "slot": "shoes",
+  "label": "heroine boots 4",
+  "pack": "community"
+ },
+ "elvs_crude_t-shirt_male": {
+  "slot": "top",
+  "label": "crude t shirt male",
+  "pack": "community"
+ },
+ "frankyaye_glasses_library_male": {
+  "slot": "glasses",
+  "label": "glasses library male",
+  "pack": "community"
+ },
+ "frankyaye_mini_skirt_01": {
+  "slot": "bottom",
+  "label": "mini skirt 01",
+  "pack": "community"
+ },
+ "frankyaye_mini_skirt_02": {
+  "slot": "bottom",
+  "label": "mini skirt 02",
+  "pack": "community"
+ },
+ "grinsegold_uncle_joshis_hat": {
+  "slot": "hat",
+  "label": "uncle joshis hat",
+  "pack": "community"
+ },
+ "joepal_crude_t-shirt_female": {
+  "slot": "top",
+  "label": "crude t shirt female",
+  "pack": "community"
+ },
+ "jujube_newsboy_cap": {
+  "slot": "hat",
+  "label": "newsboy cap",
+  "pack": "community"
+ },
+ "kwnet_at_optical_glasses": {
+  "slot": "glasses",
+  "label": "at optical glasses",
+  "pack": "community"
+ },
+ "mindfront_kimono": {
+  "slot": "suit",
+  "label": "kimono",
+  "pack": "community"
+ },
+ "namuhekam_male_polo_shirt": {
+  "slot": "top",
+  "label": "male polo shirt",
+  "pack": "community"
+ },
+ "rehmanpolanski_beard_viking": {
+  "slot": "beard",
+  "label": "beard viking",
+  "pack": "community"
+ },
+ "rehmanpolanski_moustache_viking": {
+  "slot": "beard",
+  "label": "moustache viking",
+  "pack": "community"
+ },
+ "scailman_gogo_platform_boots": {
+  "slot": "shoes",
+  "label": "gogo platform boots",
+  "pack": "community"
+ },
+ "scailman_semitransparent_water_boots": {
+  "slot": "shoes",
+  "label": "semitransparent water boots",
+  "pack": "community"
+ },
+ "skalldyrssuppe_tube_top_funky_colors": {
+  "slot": "top",
+  "label": "tube top funky colors",
+  "pack": "community"
+ },
+ "spamrakuen_sagerfrogs_glasses_01": {
+  "slot": "glasses",
+  "label": "sagerfrogs glasses 01",
+  "pack": "community"
+ },
+ "spamrakuen_sagerfrogs_glasses_02": {
+  "slot": "glasses",
+  "label": "sagerfrogs glasses 02",
+  "pack": "community"
+ },
+ "spamrakuen_sagerfrogs_glasses_03": {
+  "slot": "glasses",
+  "label": "sagerfrogs glasses 03",
+  "pack": "community"
+ },
+ "spamrakuen_sagerfrogs_glasses_04": {
+  "slot": "glasses",
+  "label": "sagerfrogs glasses 04",
+  "pack": "community"
+ },
+ "spamrakuen_tbm_glasses_frames_01": {
+  "slot": "glasses",
+  "label": "tbm glasses frames 01",
+  "pack": "community"
+ },
+ "toigo_ankle_boots_female": {
+  "slot": "shoes",
+  "label": "ankle boots female",
+  "pack": "community"
+ },
+ "toigo_ankle_boots_male": {
+  "slot": "shoes",
+  "label": "ankle boots male",
+  "pack": "community"
+ },
+ "toigo_ballet_flats": {
+  "slot": "shoes",
+  "label": "ballet flats",
+  "pack": "community"
+ },
+ "toigo_ballet_flats_with_bows": {
+  "slot": "shoes",
+  "label": "ballet flats with bows",
+  "pack": "community"
+ },
+ "toigo_ballet_flats_with_flowers": {
+  "slot": "shoes",
+  "label": "ballet flats with flowers",
+  "pack": "community"
+ },
+ "toigo_basic_tucked_t-shirt": {
+  "slot": "top",
+  "label": "basic tucked t shirt",
+  "pack": "community"
+ },
+ "toigo_bodice-style_top": {
+  "slot": "top",
+  "label": "bodice style top",
+  "pack": "community"
+ },
+ "toigo_bodice_dress_with_lace_ruffle_skirt": {
+  "slot": "dress",
+  "label": "bodice dress with lace ruffle skirt",
+  "pack": "community"
+ },
+ "toigo_camisole_dress_with_full_skirt": {
+  "slot": "dress",
+  "label": "camisole dress with full skirt",
+  "pack": "community"
+ },
+ "toigo_camisole_top": {
+  "slot": "top",
+  "label": "camisole top",
+  "pack": "community"
+ },
+ "toigo_cut_out_dress": {
+  "slot": "dress",
+  "label": "cut out dress",
+  "pack": "community"
+ },
+ "toigo_dress_with_tiered_skirt": {
+  "slot": "dress",
+  "label": "dress with tiered skirt",
+  "pack": "community"
+ },
+ "toigo_female_double-breasted_suit": {
+  "slot": "suit",
+  "label": "female double breasted suit",
+  "pack": "community"
+ },
+ "toigo_female_suit": {
+  "slot": "suit",
+  "label": "female suit",
+  "pack": "community"
+ },
+ "toigo_female_suit_2": {
+  "slot": "suit",
+  "label": "female suit 2",
+  "pack": "community"
+ },
+ "toigo_fisherman_sweater": {
+  "slot": "top",
+  "label": "fisherman sweater",
+  "pack": "community"
+ },
+ "toigo_halter_dress_knee_length": {
+  "slot": "dress",
+  "label": "halter dress knee length",
+  "pack": "community"
+ },
+ "toigo_halter_dress_midi": {
+  "slot": "dress",
+  "label": "halter dress midi",
+  "pack": "community"
+ },
+ "toigo_halter_dress_with_fluted_skirt": {
+  "slot": "dress",
+  "label": "halter dress with fluted skirt",
+  "pack": "community"
+ },
+ "toigo_harem_pants": {
+  "slot": "bottom",
+  "label": "harem pants",
+  "pack": "community"
+ },
+ "toigo_keyhole_neck_dress": {
+  "slot": "dress",
+  "label": "keyhole neck dress",
+  "pack": "community"
+ },
+ "toigo_keyhole_tank_top": {
+  "slot": "top",
+  "label": "keyhole tank top",
+  "pack": "community"
+ },
+ "toigo_long_full_skirt": {
+  "slot": "bottom",
+  "label": "long full skirt",
+  "pack": "community"
+ },
+ "toigo_male_double-breasted_suit": {
+  "slot": "suit",
+  "label": "male double breasted suit",
+  "pack": "community"
+ },
+ "toigo_male_suit_3": {
+  "slot": "suit",
+  "label": "male suit 3",
+  "pack": "community"
+ },
+ "toigo_male_suit_tie_and_jacket": {
+  "slot": "suit",
+  "label": "male suit tie and jacket",
+  "pack": "community"
+ },
+ "toigo_mj_cloth_shoes": {
+  "slot": "shoes",
+  "label": "mj cloth shoes",
+  "pack": "community"
+ },
+ "toigo_round_glasses_leopard": {
+  "slot": "glasses",
+  "label": "round glasses leopard",
+  "pack": "community"
+ },
+ "toigo_shift_dress": {
+  "slot": "dress",
+  "label": "shift dress",
+  "pack": "community"
+ },
+ "toigo_skirt_with_lace_ruffle": {
+  "slot": "bottom",
+  "label": "skirt with lace ruffle",
+  "pack": "community"
+ },
+ "toigo_strapless_ruffle_top_dress": {
+  "slot": "dress",
+  "label": "strapless ruffle top dress",
+  "pack": "community"
+ },
+ "toigo_suit_with_dinner_jacket": {
+  "slot": "suit",
+  "label": "suit with dinner jacket",
+  "pack": "community"
+ },
+ "toigo_suit_with_jacket_and_bowtie": {
+  "slot": "suit",
+  "label": "suit with jacket and bowtie",
+  "pack": "community"
+ },
+ "toigo_tiered_mini_skirt": {
+  "slot": "bottom",
+  "label": "tiered mini skirt",
+  "pack": "community"
+ },
+ "toigo_tiered_skirt": {
+  "slot": "bottom",
+  "label": "tiered skirt",
+  "pack": "community"
+ },
+ "toigo_turtleneck_halter_top": {
+  "slot": "top",
+  "label": "turtleneck halter top",
+  "pack": "community"
+ },
+ "toigo_wool_pants": {
+  "slot": "bottom",
+  "label": "wool pants",
+  "pack": "community"
+ },
+ "wdg_mycenaean_tunic": {
+  "slot": "suit",
+  "label": "mycenaean tunic",
+  "pack": "community"
+ },
+ "wdg_scruffy_beard": {
+  "slot": "beard",
+  "label": "scruffy beard",
+  "pack": "community"
+ }
+}

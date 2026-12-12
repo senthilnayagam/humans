@@ -386,7 +386,9 @@ function loadProxy(A, cat, name) {
     let o = 0;
     const take = (T, n) => { const a = new T(buf, o, n); o += n * T.BYTES_PER_ELEMENT; o += (4 - (o % 4)) % 4; return a; };
     const nv = entry.nv, nr = entry.nr, ni = entry.ni;
-    return { entry, refs: take(Uint16Array, nv * 3), w: take(Float32Array, nv * 3), off: take(Float32Array, nv * 3), src: take(Uint16Array, nr), uv: take(Float32Array, nr * 2), index: take(Uint32Array, ni) };
+    const refs = take(Uint16Array, nv * 3), w = take(Float32Array, nv * 3), oq = take(Int16Array, nv * 3), src = take(Uint16Array, nr), uq = take(Int16Array, nr * 2);
+    const index = entry.i32 ? take(Uint32Array, ni) : take(Uint16Array, ni), dels = take(Uint16Array, entry.nd || 0);
+    return { entry, refs, w, off: Float32Array.from(oq, (x) => x * 2e-5), src, uv: Float32Array.from(uq, (x) => x / 16384), index, dels };
   })());
   return proxyCache.get(key);
 }
@@ -397,7 +399,8 @@ export async function attachProxy(body, cat, name, opts = {}) {
   if (old) { old.removeFromParent(); old.geometry.dispose(); old.material.dispose?.(); body.extras = body.extras.filter((m) => m !== old); if (body.face) body.face.meshes = body.face.meshes.filter((m) => m !== old); delete body.proxies[cat]; }
   if (!name || name === 'none') return null;
   const { pos, remap, A } = body.mh;
-  const P = await loadProxy(A, cat, name);
+  const assetCat = opts.assetCat || cat;
+  const P = await loadProxy(A, assetCat, name);
   if (!P) return null;
   const e = P.entry, nv = e.nv;
   // per-axis scale: distance between two reference vertices over its value on the base mesh
@@ -427,8 +430,8 @@ export async function attachProxy(body, cat, name, opts = {}) {
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(P.index), 1));
   g.computeVertexNormals();
   if (body.mh.shapes) { g.morphAttributes.position = proxyShapes(body.mh.shapes, P.refs, P.w, P.src, cat, body.mh.height); g.morphTargetsRelative = true; }
-  const m = new THREE.SkinnedMesh(g, makeProxyMaterial(cat, e, opts));
-  m.name = cat; m.frustumCulled = false; m.castShadow = cat === 'hair'; m.receiveShadow = true;
+  const m = new THREE.SkinnedMesh(g, makeProxyMaterial(assetCat, e, opts));
+  m.name = cat; m.userData.asset = name; m.frustumCulled = false; m.castShadow = cat === 'hair' || assetCat === 'clothes'; m.receiveShadow = true;
   m.renderOrder = { eyebrows: 2, eyelashes: 3, hair: 4 }[cat] || 0;
   m.bind(body.skeleton, body.mh.bindMatrix);
   body.mesh.add(m);
@@ -442,4 +445,34 @@ export const MH_HAIR = { buzz: 'short04', short: 'short02', crop: 'short03', sid
 export function setMHHair(body, style, color) {
   const name = MH_HAIR[style] || (style && style.startsWith('mh:') ? style.slice(3) : null);
   return attachProxy(body, 'hair', name, { color });
+}
+
+// ---------------------------------------------------------------- clothes (MakeHuman CC0 clothes packs)
+export async function clothesCatalog() {
+  const A = await loadMHAssets();
+  return (A.meta.assets || []).filter((a) => a.cat === 'clothes').map((a) => ({ name: a.name, slot: a.slot, label: a.label }));
+}
+// Wear a list of clothes (one per slot); the body under them is hidden by each item's delete list.
+export async function wearClothes(body, names, opts = {}) {
+  const A = body.mh.A;
+  const want = new Map();
+  for (const n of names || []) { const e = A.meta.assets?.find((a) => a.cat === 'clothes' && (a.name === n || a.label === n)); if (e) want.set(e.slot, e); }
+  for (const key of Object.keys(body.proxies)) if (key.startsWith('clothes-') && !want.has(key.slice(8))) await attachProxy(body, key, null);
+  const tints = opts.tints || {};
+  await Promise.all([...want.values()].map((e) => attachProxy(body, 'clothes-' + e.slot, e.name, { tint: tints[e.slot] || tints[e.name], zdepth: e.zdepth, assetCat: 'clothes' })));
+  body.hiddenBy = [...want.values()].map((e) => e.name);
+}
+// base-vertex mask of skin hidden under the worn clothes, as subdivided (welded) vertex flags
+export async function clothesHideMask(body) {
+  const A = body.mh.A, nB = A.meta.nBody;
+  const m = new Float32Array(nB * 3);
+  let any = false;
+  for (const [key, mesh] of Object.entries(body.proxies)) {
+    if (!key.startsWith('clothes-')) continue;
+    const P = await loadProxy(A, 'clothes', mesh.userData.asset);
+    for (const d of P?.dels || []) { m[d * 3] = 1; any = true; }
+  }
+  if (!any) return null;
+  if (!body.weld || body.weld.P.length / 3 === nB) return m;
+  return ccPoints(m, ccTopology(A.quadV, nB));
 }
