@@ -17,7 +17,7 @@ export const OUTFITS = {
 export function applyOutfit(ch, outfit, user) {
   // remove old
   for (const g of ch.garments) { ch.body.mesh.remove(g); g.geometry.dispose(); }
-  for (const c of ch.cloths) { c.mesh.parent?.remove(c.mesh); c.mesh.geometry.dispose(); }
+  for (const c of ch.cloths) { if (c.dispose) c.dispose(); else { c.mesh.parent?.remove(c.mesh); c.mesh.geometry.dispose(); } }
   ch.garments = []; ch.cloths = [];
   const add = (type, opts) => { const g = makeGarment(ch, type, opts); if (g) { ch.body.mesh.add(g); ch.garments.push(g); } return g; };
   const o = outfit;
@@ -43,7 +43,7 @@ export function applyOutfit(ch, outfit, user) {
   if (hs === 'short') add('hairShort', { color: hc });
   if (hs === 'ponytail' || hs === 'long') {
     add('hairCap', { color: hc });
-    ch.cloths.push(hs === 'long' ? makeLongHair(ch, { color: hc, length: ch.P.grow < 0.6 ? 0.22 : 0.3 }) : makePonytail(ch, { color: hc }));
+    ch.cloths.push(hs === 'long' ? makeLongHair(ch, { color: hc, length: ch.P.grow < 0.6 ? 0.3 : 0.34 }) : makePonytail(ch, { color: hc }));
   }
   hideCovered(ch);
   ch.outfit = { ...o };
