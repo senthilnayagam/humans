@@ -1,0 +1,324 @@
+// Realistic body: the MakeHuman base mesh (CC0) shaped by its macro targets (age, gender,
+// muscle, weight, height, breast, ethnic mix), skinned to its Mixamo rig. Assets are made by
+// tools/mh/convert.py: public/mh/body.json + body.bin (gzipped sections; the targets are an
+// SVD basis quantised to 0.1 mm).
+//
+// The result looks like an imported GLB to the rest of the app (see io/glb.js setupImported),
+// so garments, cloth, ragdoll and locomotion work on it unchanged.
+import * as THREE from 'three';
+import { resolve, defaultHeight, clamp } from './params.js';
+import { makeMHSkinMaterial, makeMHEyeMaterial } from '../materials/mhskin.js';
+
+let assets = null;
+export function loadMHAssets(base = import.meta.env.BASE_URL) {
+  if (assets) return assets;
+  assets = (async () => {
+    const meta = await (await fetch(base + 'mh/body.json')).json();
+    // body.bin is gzipped; a server may already have undone that (Content-Encoding), so check the magic
+    const raw = await (await fetch(base + 'mh/body.bin')).arrayBuffer();
+    const head = new Uint8Array(raw, 0, 2);
+    const buf = head[0] === 0x1f && head[1] === 0x8b
+      ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+      : raw;
+    const get = (name) => {
+      const s = meta.sections[name];
+      const T = { float32: Float32Array, uint8: Uint8Array, uint16: Uint16Array, uint32: Uint32Array }[s.type];
+      return new T(buf, s.offset, s.bytes / T.BYTES_PER_ELEMENT);
+    };
+    const A = { meta };
+    for (const k of Object.keys(meta.sections)) A[k] = get(k);
+    // basis: two byte planes (low, high) -> int16
+    const n = A.basis.length / 2, lo = A.basis.subarray(0, n), hi = A.basis.subarray(n);
+    const q = new Int16Array(n);
+    for (let i = 0; i < n; i++) q[i] = lo[i] | (hi[i] << 8);
+    A.q = q;
+    A.tIndex = new Map(meta.targets.map((t, i) => [t, i]));
+    return A;
+  })();
+  return assets;
+}
+
+// ---------------------------------------------------------------- MakeHuman macro weights
+const tri = (v) => (v < 0.5 ? { min: 1 - v / 0.5, average: v / 0.5, max: 0 } : { min: 0, average: (1 - v) / 0.5, max: (v - 0.5) / 0.5 });
+export function macroWeights({ gender, age, muscle, weight, height, cup, firmness, race }) {
+  const G = { female: 1 - gender, male: gender };
+  let A;
+  if (age < 0.1875) A = { baby: 1 - age / 0.1875, child: age / 0.1875, young: 0, old: 0 };
+  else if (age < 0.5) { const c = (0.5 - age) / (0.5 - 0.1875); A = { baby: 0, child: c, young: 1 - c, old: 0 }; }
+  else { const y = (1 - age) / 0.5; A = { baby: 0, child: 0, young: y, old: 1 - y }; }
+  const Mu = tri(muscle), W = tri(weight), C = tri(cup), F = tri(firmness);
+  const Hh = { maxheight: Math.max(0, height - 0.5) * 2, minheight: Math.max(0, 0.5 - height) * 2 };
+  const w = {};
+  for (const [r, rv] of Object.entries(race)) for (const [g, gv] of Object.entries(G)) for (const [a, av] of Object.entries(A)) w[`${r}-${g}-${a}`] = rv * gv * av;
+  for (const [g, gv] of Object.entries(G)) for (const [a, av] of Object.entries(A)) {
+    if (!gv || !av) continue;
+    for (const [m, mv] of Object.entries(Mu)) for (const [ww, wv] of Object.entries(W)) {
+      const base = gv * av * mv * wv; if (!base) continue;
+      w[`universal-${g}-${a}-${m}muscle-${ww}weight`] = base;
+      for (const [h, hv] of Object.entries(Hh)) if (hv) w[`${g}-${a}-${m}muscle-${ww}weight-${h}`] = base * hv;
+      if (g === 'female') for (const [c, cv] of Object.entries(C)) for (const [f, fv] of Object.entries(F)) if (cv * fv) w[`female-${a}-${m}muscle-${ww}weight-${c}cup-${f}firmness`] = base * cv * fv;
+    }
+  }
+  return w;
+}
+
+// years -> MakeHuman age (0: 1 year, 0.1875: 11, 0.5: 25, 1: 90)
+export function mhAge(years) {
+  if (years < 11) return clamp((years - 1) / 10, 0, 1) * 0.1875;
+  if (years < 25) return 0.1875 + (years - 11) / 14 * 0.3125;
+  return Math.min(1, 0.5 + (years - 25) / 65 * 0.5);
+}
+
+export const DEFAULT_RACE = { caucasian: 0.55, african: 0.3, asian: 0.15 };
+
+// user params (as for the procedural body) -> MakeHuman macro values
+export function mhParams(u) {
+  const H0 = defaultHeight(u.age, u.sex);
+  const race = { ...DEFAULT_RACE, ...(u.race || {}) };
+  const t = race.caucasian + race.african + race.asian || 1;
+  for (const k of Object.keys(race)) race[k] /= t;
+  return {
+    gender: clamp(u.sex, 0, 1), age: mhAge(u.age), muscle: clamp(u.muscle, 0, 1), weight: clamp(0.2 + u.fat * 0.75, 0, 1),
+    height: clamp(0.5 + (u.height / H0 - 1) * 3, 0, 1), cup: clamp(u.breast, 0, 1), firmness: 0.5, race,
+  };
+}
+
+// ---------------------------------------------------------------- build
+export async function buildMHBody(u) {
+  const A = await loadMHAssets();
+  const { meta } = A;
+  const N = meta.nKept, K = meta.K, step = meta.step;
+  const w = macroWeights(mhParams(u));
+  // coefficients
+  const a = new Float64Array(K);
+  for (const [name, wt] of Object.entries(w)) {
+    if (!wt) continue;
+    const ti = A.tIndex.get(name); if (ti === undefined) continue;
+    for (let k = 0; k < K; k++) a[k] += wt * A.coef[ti * K + k];
+  }
+  const pos = new Float32Array(A.base);
+  const L = N * 3;
+  for (let k = 0; k < K; k++) {
+    const s = a[k] * step; if (Math.abs(s) < 1e-9) continue;
+    const off = k * L;
+    for (let i = 0; i < L; i++) pos[i] += s * A.q[off + i];
+  }
+  // feet on the ground, scaled to the requested height
+  let minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < meta.nBody; i++) { const y = pos[i * 3 + 1]; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  const s = u.height / (maxY - minY);
+  for (let i = 0; i < N; i++) { pos[i * 3] *= s; pos[i * 3 + 1] = (pos[i * 3 + 1] - minY) * s; pos[i * 3 + 2] *= s; }
+
+  // centred on the hip joint, like the procedural body (garment and skirt sections measure around the y axis)
+  {
+    const hb = meta.bones.find((b) => b.name === 'Hips').head;
+    let cx = 0, cz = 0; for (const i of hb) { cx += pos[i * 3]; cz += pos[i * 3 + 2]; }
+    cx /= hb.length; cz /= hb.length;
+    for (let i = 0; i < N; i++) { pos[i * 3] -= cx; pos[i * 3 + 2] -= cz; }
+  }
+  // skeleton: joints are means of (morphed) vertices; identity rest rotations like the procedural rig
+  const mean = (ids) => { const v = new THREE.Vector3(); for (const i of ids) v.x += pos[i * 3], v.y += pos[i * 3 + 1], v.z += pos[i * 3 + 2]; return v.multiplyScalar(1 / ids.length); };
+  const joints = meta.bones.map((b) => ({ name: b.name, parent: b.parent, head: mean(b.head), tail: mean(b.tail) }));
+  const hasChild = new Set(joints.map((j) => j.parent));
+  const ends = { Head: 'HeadTop_End', LeftToeBase: 'LeftToe_End', RightToeBase: 'RightToe_End' };
+  for (const j of [...joints]) {
+    if (hasChild.has(j.name)) continue;
+    const end = ends[j.name] || (/Hand\w+3$/.test(j.name) ? j.name.replace(/3$/, '4') : null);
+    if (end) joints.push({ name: end, parent: j.name, head: j.tail.clone(), tail: j.tail.clone() });
+  }
+  const byName = {}, bones = [];
+  for (const j of joints) {
+    const bone = new THREE.Bone(); bone.name = j.name; byName[j.name] = bone; bones.push(bone);
+    if (j.parent) { byName[j.parent].add(bone); bone.position.copy(j.head).sub(joints.find((p) => p.name === j.parent).head); } else bone.position.copy(j.head);
+  }
+  const root = byName.Hips;
+
+  const boneIndex = new Map(bones.map((b, i) => [b.name, i]));
+  const remap = meta.bones.map((b) => boneIndex.get(b.name));
+  const sub = (u.subdiv ?? 1) > 0;
+  const surf = sub ? catmullClark(pos, A.quadV, A.quadT, A.vt, A.skinIndex, A.skinWeight, meta.nBody, A.nipple) : flatQuads(pos, A.quadV, A.quadT, A.vt, A.skinIndex, A.skinWeight, A.nipple);
+  const bodyGeo = new THREE.BufferGeometry();
+  bodyGeo.setAttribute('position', new THREE.BufferAttribute(surf.position, 3));
+  bodyGeo.setAttribute('normal', new THREE.BufferAttribute(surf.normal, 3));
+  bodyGeo.setAttribute('uv', new THREE.BufferAttribute(surf.uv, 2));
+  const si = surf.skinIndex; for (let i = 0; i < si.length; i++) si[i] = remap[si[i]];
+  const wsi = surf.weld.SI; for (let i = 0; i < wsi.length; i++) wsi[i] = remap[wsi[i]];
+  bodyGeo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+  bodyGeo.setAttribute('skinWeight', new THREE.BufferAttribute(surf.skinWeight, 4));
+  bodyGeo.setIndex(new THREE.BufferAttribute(surf.index, 1));
+  bodyGeo.computeBoundingSphere();
+
+  // eyes: helper vertices, all on the Head bone
+  const head = boneIndex.get('Head'), en = A.eyeSrc.length;
+  const eyeGeo = new THREE.BufferGeometry();
+  const ep = new Float32Array(en * 3), esi = new Uint16Array(en * 4), esw = new Float32Array(en * 4);
+  for (let i = 0; i < en; i++) { const v = A.eyeSrc[i]; ep.set(pos.subarray(v * 3, v * 3 + 3), i * 3); esi[i * 4] = head; esw[i * 4] = 1; }
+  eyeGeo.setAttribute('position', new THREE.BufferAttribute(ep, 3));
+  eyeGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(A.eyeUV), 2));
+  eyeGeo.setAttribute('skinIndex', new THREE.BufferAttribute(esi, 4));
+  eyeGeo.setAttribute('skinWeight', new THREE.BufferAttribute(esw, 4));
+  eyeGeo.setIndex(new THREE.BufferAttribute(new Uint32Array(A.eyeIndex), 1));
+  eyeGeo.computeVertexNormals();
+
+  const skeleton = new THREE.Skeleton(bones);
+  const main = new THREE.SkinnedMesh(bodyGeo, makeMHSkinMaterial(u));
+  main.name = 'Body'; main.add(root); main.castShadow = main.receiveShadow = true; main.frustumCulled = false;
+  root.updateMatrixWorld(true);
+  main.bind(skeleton);
+  const eyes = new THREE.SkinnedMesh(eyeGeo, makeMHEyeMaterial());
+  eyes.name = 'Eyes'; eyes.frustumCulled = false; eyes.castShadow = false;
+  eyes.bind(skeleton, main.bindMatrix);
+
+  // cloth collider: the unsmoothed base mesh (about 25k triangles instead of 107k), without hands
+  // (they snag skirts) and feet, skinned to the same skeleton and never drawn
+  const nb = meta.nBody, cp = new Float32Array(pos.subarray(0, nb * 3)), csi = new Uint16Array(nb * 4), csw = new Float32Array(nb * 4);
+  for (let i = 0; i < nb * 4; i++) { csi[i] = remap[A.skinIndex[i]]; csw[i] = A.skinWeight[i] / 255; }
+  const skip = bones.map((b) => /Hand|Foot|Toe/.test(b.name));
+  const cidx = [];
+  const QV = A.quadV;
+  for (let f = 0; f < QV.length; f += 4) {
+    let n = 0; for (let k = 0; k < 4; k++) if (skip[csi[QV[f + k] * 4]]) n++;
+    if (n < 4) cidx.push(QV[f], QV[f + 1], QV[f + 2], QV[f], QV[f + 2], QV[f + 3]);
+  }
+  const cgeo = new THREE.BufferGeometry();
+  cgeo.setAttribute('position', new THREE.BufferAttribute(cp, 3));
+  cgeo.setAttribute('skinIndex', new THREE.BufferAttribute(csi, 4));
+  cgeo.setAttribute('skinWeight', new THREE.BufferAttribute(csw, 4));
+  cgeo.setIndex(new THREE.BufferAttribute(new Uint32Array(cidx), 1));
+  const collider = new THREE.SkinnedMesh(cgeo, new THREE.MeshBasicMaterial({ visible: false }));
+  collider.name = 'ClothCollider'; collider.visible = false; collider.frustumCulled = false;
+  collider.bind(skeleton, main.bindMatrix);
+
+  const container = new THREE.Group(); container.name = 'MHBody';
+  container.add(collider);
+  container.add(main); container.add(eyes);
+  container.updateMatrixWorld(true);
+  const P = resolve(u);
+  return { body: { mesh: container, skeleton, bones, main, extras: [eyes], collider, weld: surf.weld, isGLB: true, isMH: true }, P };
+}
+
+// ---------------------------------------------------------------- surfaces
+// Render arrays from welded quads: positions/skin per welded vertex, UVs per face corner;
+// render vertices are split only where the UVs differ (seams).
+function emit(nW, P, SI, SW, quads, cornerUV, flag) {
+  // normals on the welded vertices
+  const nrm = new Float32Array(nW * 3);
+  const F = quads.length / 4;
+  for (let f = 0; f < F; f++) {
+    for (let k = 0; k < 4; k++) {
+      const a = quads[f * 4 + k], b = quads[f * 4 + (k + 1) % 4], c = quads[f * 4 + (k + 3) % 4];
+      const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2];
+      const vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+      nrm[a * 3] += uy * vz - uz * vy; nrm[a * 3 + 1] += uz * vx - ux * vz; nrm[a * 3 + 2] += ux * vy - uy * vx;
+    }
+  }
+  for (let i = 0; i < nW; i++) { const l = Math.hypot(nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]) || 1; nrm[i * 3] /= l; nrm[i * 3 + 1] /= l; nrm[i * 3 + 2] /= l; }
+  const first = new Int32Array(nW).fill(-1), next = [], ru = [], rv = [], rw = [];
+  const corner = new Uint32Array(F * 4);
+  for (let c = 0; c < F * 4; c++) {
+    const w = quads[c], u = cornerUV[c * 2], v = cornerUV[c * 2 + 1];
+    let r = first[w], found = -1;
+    while (r >= 0) { if (Math.abs(ru[r] - u) < 1e-5 && Math.abs(rv[r] - v) < 1e-5) { found = r; break; } r = next[r]; }
+    if (found < 0) { found = ru.length; ru.push(u); rv.push(v); rw.push(w); next.push(first[w]); first[w] = found; }
+    corner[c] = found;
+  }
+  const n = ru.length;
+  const position = new Float32Array(n * 3), normal = new Float32Array(n * 3), uv = new Float32Array(n * 2), skinIndex = new Uint16Array(n * 4), skinWeight = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const w = rw[i];
+    for (let c = 0; c < 3; c++) { position[i * 3 + c] = P[w * 3 + c]; normal[i * 3 + c] = nrm[w * 3 + c]; }
+    uv[i * 2] = ru[i]; uv[i * 2 + 1] = rv[i];
+    for (let c = 0; c < 4; c++) { skinIndex[i * 4 + c] = SI[w * 4 + c]; skinWeight[i * 4 + c] = SW[w * 4 + c]; }
+  }
+  const index = new Uint32Array(F * 6);
+  for (let f = 0; f < F; f++) {
+    const a = corner[f * 4], b = corner[f * 4 + 1], c = corner[f * 4 + 2], d = corner[f * 4 + 3];
+    index.set([a, b, c, a, c, d], f * 6);
+  }
+  const tris = new Uint32Array(F * 6);
+  for (let f = 0; f < F; f++) tris.set([quads[f * 4], quads[f * 4 + 1], quads[f * 4 + 2], quads[f * 4], quads[f * 4 + 2], quads[f * 4 + 3]], f * 6);
+  // welded surface for garments and cloth (io/glb.js setupImported), and render -> welded map
+  const weld = { P, N: nrm, SI, SW, index: tris, renderMap: Int32Array.from(rw), flag };
+  return { position, normal, uv, skinIndex, skinWeight, index, weld };
+}
+
+function flatQuads(pos, QV, QT, VT, SI8, SW8, FL) {
+  const nW = pos.length / 3, SI = new Uint16Array(nW * 4), SW = new Float32Array(nW * 4);
+  for (let i = 0; i < SI.length; i++) { SI[i] = SI8[i]; SW[i] = SW8[i] / 255; }
+  const cuv = new Float32Array(QT.length * 2);
+  for (let c = 0; c < QT.length; c++) { cuv[c * 2] = VT[QT[c] * 2]; cuv[c * 2 + 1] = VT[QT[c] * 2 + 1]; }
+  return emit(nW, new Float32Array(pos), SI, SW, QV, cuv, Uint8Array.from(FL));
+}
+
+// One level of Catmull-Clark on the welded body quads (MakeHuman's own "smooth" look).
+// Skin weights of new points are averages of their sources (top four kept).
+function catmullClark(pos, QV, QT, VT, SI8, SW8, nV, FL) {
+  const F = QV.length / 4;
+  const edgeId = new Map(), eA = [], eB = [], eF0 = [], eF1 = [];
+  const fe = new Int32Array(F * 4);
+  for (let f = 0; f < F; f++) for (let k = 0; k < 4; k++) {
+    const a = QV[f * 4 + k], b = QV[f * 4 + (k + 1) % 4];
+    const key = a < b ? a * 65536 + b : b * 65536 + a;
+    let e = edgeId.get(key);
+    if (e === undefined) { e = eA.length; edgeId.set(key, e); eA.push(a); eB.push(b); eF0.push(f); eF1.push(-1); } else eF1[e] = f;
+    fe[f * 4 + k] = e;
+  }
+  const E = eA.length, nW = nV + E + F;
+  const P = new Float32Array(nW * 3);
+  // face points
+  const fp = (f) => nV + E + f;
+  for (let f = 0; f < F; f++) for (let c = 0; c < 3; c++) {
+    let s = 0; for (let k = 0; k < 4; k++) s += pos[QV[f * 4 + k] * 3 + c];
+    P[fp(f) * 3 + c] = s / 4;
+  }
+  // edge points
+  for (let e = 0; e < E; e++) for (let c = 0; c < 3; c++) {
+    const m = pos[eA[e] * 3 + c] + pos[eB[e] * 3 + c];
+    P[(nV + e) * 3 + c] = eF1[e] < 0 ? m / 2 : (m + P[fp(eF0[e]) * 3 + c] + P[fp(eF1[e]) * 3 + c]) / 4;
+  }
+  // vertex points
+  const val = new Int32Array(nV), Fs = new Float64Array(nV * 3), Rs = new Float64Array(nV * 3), nf = new Int32Array(nV);
+  const bnd = new Float64Array(nV * 3), nb = new Int32Array(nV);
+  for (let f = 0; f < F; f++) for (let k = 0; k < 4; k++) { const v = QV[f * 4 + k]; nf[v]++; for (let c = 0; c < 3; c++) Fs[v * 3 + c] += P[fp(f) * 3 + c]; }
+  for (let e = 0; e < E; e++) {
+    const a = eA[e], b = eB[e];
+    val[a]++; val[b]++;
+    for (let c = 0; c < 3; c++) { const m = (pos[a * 3 + c] + pos[b * 3 + c]) / 2; Rs[a * 3 + c] += m; Rs[b * 3 + c] += m; }
+    if (eF1[e] < 0) { nb[a]++; nb[b]++; for (let c = 0; c < 3; c++) { bnd[a * 3 + c] += pos[b * 3 + c]; bnd[b * 3 + c] += pos[a * 3 + c]; } }
+  }
+  for (let v = 0; v < nV; v++) for (let c = 0; c < 3; c++) {
+    const p = pos[v * 3 + c];
+    if (!val[v]) P[v * 3 + c] = p;
+    else if (nb[v]) P[v * 3 + c] = nb[v] === 2 ? 0.75 * p + bnd[v * 3 + c] / 8 : p; // boundary (eye and mouth rims)
+    else { const n = val[v]; P[v * 3 + c] = (Fs[v * 3 + c] / nf[v] + 2 * Rs[v * 3 + c] / n + (n - 3) * p) / n; }
+  }
+  // skin weights
+  const SI = new Uint16Array(nW * 4), SW = new Float32Array(nW * 4);
+  for (let i = 0; i < nV * 4; i++) { SI[i] = SI8[i]; SW[i] = SW8[i] / 255; }
+  const acc = new Map();
+  const blend = (dst, srcs) => {
+    acc.clear();
+    for (const v of srcs) for (let c = 0; c < 4; c++) { const w = SW8[v * 4 + c]; if (w) acc.set(SI8[v * 4 + c], (acc.get(SI8[v * 4 + c]) || 0) + w); }
+    const top = [...acc].sort((x, y) => y[1] - x[1]).slice(0, 4); let t = 0; for (const [, w] of top) t += w;
+    top.forEach(([b, w], c) => { SI[dst * 4 + c] = b; SW[dst * 4 + c] = w / t; });
+  };
+  for (let e = 0; e < E; e++) blend(nV + e, [eA[e], eB[e]]);
+  const flag = new Uint8Array(nW);
+  for (let v = 0; v < nV; v++) flag[v] = FL[v];
+  for (let e = 0; e < E; e++) flag[nV + e] = FL[eA[e]] & FL[eB[e]];
+  for (let f = 0; f < F; f++) flag[fp(f)] = (FL[QV[f * 4]] + FL[QV[f * 4 + 1]] + FL[QV[f * 4 + 2]] + FL[QV[f * 4 + 3]]) >= 3 ? 1 : 0;
+  for (let f = 0; f < F; f++) blend(fp(f), [QV[f * 4], QV[f * 4 + 1], QV[f * 4 + 2], QV[f * 4 + 3]]);
+  // new quads with face-varying UVs
+  const quads = new Uint32Array(F * 16), cuv = new Float32Array(F * 32);
+  for (let f = 0; f < F; f++) {
+    const t = [0, 1, 2, 3].map((k) => [VT[QT[f * 4 + k] * 2], VT[QT[f * 4 + k] * 2 + 1]]);
+    const tc = [(t[0][0] + t[1][0] + t[2][0] + t[3][0]) / 4, (t[0][1] + t[1][1] + t[2][1] + t[3][1]) / 4];
+    for (let k = 0; k < 4; k++) {
+      const kp = (k + 3) % 4, kn = (k + 1) % 4, o = (f * 4 + k) * 4;
+      quads[o] = QV[f * 4 + k]; quads[o + 1] = nV + fe[f * 4 + k]; quads[o + 2] = fp(f); quads[o + 3] = nV + fe[f * 4 + kp];
+      const uvs = [t[k], [(t[k][0] + t[kn][0]) / 2, (t[k][1] + t[kn][1]) / 2], tc, [(t[k][0] + t[kp][0]) / 2, (t[k][1] + t[kp][1]) / 2]];
+      for (let j = 0; j < 4; j++) { cuv[(o + j) * 2] = uvs[j][0]; cuv[(o + j) * 2 + 1] = uvs[j][1]; }
+    }
+  }
+  return emit(nW, P, SI, SW, quads, cuv, flag);
+}
