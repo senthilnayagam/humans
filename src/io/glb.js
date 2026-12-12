@@ -86,25 +86,45 @@ export function setupImported(ch) {
   const toChar = new THREE.Matrix4().copy(ch.group.matrixWorld).invert().multiply(main.matrixWorld);
   // geometry is bind-space; at rest bind == current, so char = toChar * v
   const g0 = main.geometry;
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', g0.attributes.position.clone());
-  g.setAttribute('skinIndex', g0.attributes.skinIndex.clone());
-  g.setAttribute('skinWeight', g0.attributes.skinWeight.clone());
-  if (g0.index) g.setIndex(g0.index.clone());
-  const w = mergeVertices(g, 1e-5);
-  w.applyMatrix4(toChar);
-  w.computeVertexNormals();
   const bindWorld = main.bindMatrix.clone();
-  const { si, sw } = decodeSkin(w.attributes.skinIndex, w.attributes.skinWeight);
-  ch.bodySource = {
-    pos: w.attributes.position.array, nor: w.attributes.normal.array,
-    si, sw, index: w.index.array, nV: w.attributes.position.count,
-    // char -> geometry (bind) space for garment vertices
-    charToGeo: new THREE.Matrix4().copy(toChar).invert(),
-    // char -> "bind world" for CPU skinning (boneMatrix * boneInverse * bindMatrix * v)
-    charToBindWorld: bindWorld.clone().multiply(new THREE.Matrix4().copy(toChar).invert()),
-    glb: true,
-  };
+  if (ch.body.weld) {
+    // MakeHuman body: its welded surface comes with it (no re-welding, render -> welded map known)
+    const W = ch.body.weld, n = W.P.length / 3;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(W.P), 3));
+    g.setIndex(new THREE.BufferAttribute(W.index, 1));
+    g.applyMatrix4(toChar);
+    // garments are built over a copy with the nipples flattened (a membrane over the marked
+    // vertices), so clothes don't show them; the skin under opaque clothes is hidden anyway
+    flatten(g.attributes.position.array, W.index, W.flag, 60);
+    g.computeVertexNormals();
+    ch.bodySource = {
+      pos: g.attributes.position.array, nor: g.attributes.normal.array,
+      si: W.SI, sw: W.SW, index: W.index, nV: n, renderMap: W.renderMap,
+      charToGeo: new THREE.Matrix4().copy(toChar).invert(),
+      charToBindWorld: bindWorld.clone().multiply(new THREE.Matrix4().copy(toChar).invert()),
+      glb: true,
+    };
+  } else {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', g0.attributes.position.clone());
+    g.setAttribute('skinIndex', g0.attributes.skinIndex.clone());
+    g.setAttribute('skinWeight', g0.attributes.skinWeight.clone());
+    if (g0.index) g.setIndex(g0.index.clone());
+    const w = mergeVertices(g, 1e-5);
+    w.applyMatrix4(toChar);
+    w.computeVertexNormals();
+    const { si, sw } = decodeSkin(w.attributes.skinIndex, w.attributes.skinWeight);
+    ch.bodySource = {
+      pos: w.attributes.position.array, nor: w.attributes.normal.array,
+      si, sw, index: w.index.array, nV: w.attributes.position.count,
+      // char -> geometry (bind) space for garment vertices
+      charToGeo: new THREE.Matrix4().copy(toChar).invert(),
+      // char -> "bind world" for CPU skinning (boneMatrix * boneInverse * bindMatrix * v)
+      charToBindWorld: bindWorld.clone().multiply(new THREE.Matrix4().copy(toChar).invert()),
+      glb: true,
+    };
+  }
   // the garment code binds with the body mesh's bindMatrix
   ch.body.mesh.geometry = null;
   ch.body.bindMesh = main;
@@ -201,4 +221,21 @@ export function snapshotRestPose(ch) {
   });
   snap.updateMatrixWorld(true);
   return snap;
+}
+
+// Laplacian membrane over the flagged vertices (their unflagged neighbours stay put)
+function flatten(P, index, flag, iters) {
+  const n = P.length / 3;
+  const ids = []; for (let i = 0; i < n; i++) if (flag[i]) ids.push(i);
+  if (!ids.length) return;
+  const nb = new Map(ids.map((i) => [i, new Set()]));
+  for (let f = 0; f < index.length; f += 3) for (let e = 0; e < 3; e++) {
+    const a = index[f + e], b = index[f + (e + 1) % 3];
+    if (flag[a]) nb.get(a).add(b); if (flag[b]) nb.get(b).add(a);
+  }
+  for (let it = 0; it < iters; it++) for (const i of ids) {
+    let x = 0, y = 0, z = 0, k = 0;
+    for (const j of nb.get(i)) { x += P[j * 3]; y += P[j * 3 + 1]; z += P[j * 3 + 2]; k++; }
+    if (k) { P[i * 3] = x / k; P[i * 3 + 1] = y / k; P[i * 3 + 2] = z / k; }
+  }
 }
