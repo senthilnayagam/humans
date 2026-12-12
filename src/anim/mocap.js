@@ -11,8 +11,11 @@ let library = null;
 export function loadClips(base = import.meta.env.BASE_URL) {
   if (library) return library;
   library = (async () => {
-    const meta = await (await fetch(base + 'mocap/clips.json')).json();
-    const buf = await (await fetch(base + 'mocap/clips.bin')).arrayBuffer();
+    // revalidate the manifest every load, and ask for the matching binary by its size, so a cached
+    // older pair (GitHub Pages caches for 10 minutes) can't hand back clips that don't line up
+    const meta = await (await fetch(base + 'mocap/clips.json', { cache: 'no-cache' })).json();
+    const v = Object.values(meta.clips).reduce((a, c) => Math.max(a, c.offset + c.bytes), 0);
+    const buf = await (await fetch(base + 'mocap/clips.bin?v=' + v)).arrayBuffer();
     const clips = {};
     for (const [name, c] of Object.entries(meta.clips)) {
       const nb = c.bones.length, nq = c.frames * nb * 4;

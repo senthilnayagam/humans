@@ -170,11 +170,11 @@ export class Crowd {
       this.opts = { ...opts, n, mix };
       this.app.scene.add(this.props); this._light(true);
       const status = (i) => this.app.setStatus?.(`crowd: building ${i}/${n} (${def.label})…`);
-      const t0 = performance.now();
+      const t0 = performance.now(); this.warn = '';
       await this[`_make_${kind}`](n, mix, r, status, opts);
       for (const m of this.members) m.attach(this.app.scene, null);
       this._view(kind);
-      this.app.setStatus?.(`crowd: ${n} people, ${def.label.toLowerCase()} — built in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+      this.app.setStatus?.(`crowd: ${n} people, ${def.label.toLowerCase()} — built in ${((performance.now() - t0) / 1000).toFixed(1)} s${this.warn ? ' — ' + this.warn : ''}`);
     } finally { this.busy = false; }
   }
 
@@ -412,7 +412,13 @@ export class Crowd {
     const hipsY = ch.mocap?.hipsY ?? ch.P.H * 0.53, k = ch.P.H / 1.7;
     const natural = hipsY * (1 - 0.43) - 0.085 * k;
     ch.crowd.seat = { x, z, face, y: seatY - natural, standY: ch.crowd.standY ?? 0, standDz: ch.crowd.standDz ?? 0 };
-    ch.placeAt(x, z, face); ch.setAct(act, { phase, fade: 3 });
+    ch.placeAt(x, z, face);
+    if (!ch.useMocap || !ch.mocap?.clips[act]) { // seated clips missing (motion capture off, or an old cached clip file): stand instead
+      ch.crowd.seat = null; ch.group.position.y = ch.crowd.standY ?? 0; ch.path = { type: 'still' }; ch.setState('idle');
+      this.warn = 'seated motions are not loaded, so nobody sits: reload the page (with motion capture on)';
+      return;
+    }
+    ch.setAct(act, { phase, fade: 3 });
     if (ch.mocap) { ch.mocap.dance = ch.mocap.clips[act]; ch.mocap.danceW = 1; ch.mocap.danceT = (phase ?? Math.random()) * ch.mocap.dance.duration; } // start seated
     ch.group.position.y = ch.crowd.seat.y;
   }
