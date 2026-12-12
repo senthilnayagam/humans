@@ -13,6 +13,7 @@ import { buildMHBody, loadMHAssets } from './body/mhbody.js';
 import { loadClips } from './anim/mocap.js';
 import { EXPRESSIONS } from './face/arkit.js';
 import { FaceCapture, FaceTrack } from './face/capture.js';
+import { Shot } from './factory/shot.js';
 import { mountFactory } from './factory/ui.js';
 const clipsReady = loadClips();
 
@@ -397,9 +398,23 @@ async function spawnLite({ preset, user, outfit, expression }, slot) {
 const factory = mountFactory({ chars, camera, controls, setStatus, selected: () => selected, spawnFromSpec, spawnLite, scene, sun,
   setLayoutFree: () => { settings.layout = 'scene'; } });
 window.__factory = factory;
-window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { factory.crowd.update(1 / 60); for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); drapeWorld?.step(1 / 60); } };
+// shots: export / rebuild / camera marks / headless frames (tools/render.mjs)
+const shot = new Shot({
+  chars, camera, controls, settings, factory, setStatus, canvas: renderer.domElement,
+  clearChars: async () => { for (const c of chars.splice(0)) c.dispose(); selected = null; updateHelpers(); },
+  spawnChar: async (c, i) => {
+    const prevBody = settings.body; settings.body = c.body || 'realistic';
+    try { const ch = await spawn(c.preset || c.user?.preset, c.user || {}, c.outfit || null, i, true); chars.push(ch); ch.springs.strength = settings.springs; return ch; }
+    finally { settings.body = prevBody; }
+  },
+  relayout: () => relayout(),
+  advance: (sec) => window.__advanceAsync(sec),
+  render: () => window.__render(),
+});
+factory.shot = shot; window.__shot = shot;
+window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { factory.player.update(1 / 60); factory.crowd.update(1 / 60); for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); drapeWorld?.step(1 / 60); } };
 // awaits each cloth step (the WebGPU solver is asynchronous): for tests and captures
-window.__advanceAsync = async (sec) => { for (let t = 0; t < sec; t += 1 / 60) { factory.crowd.update(1 / 60); for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); await drapeWorld?.step(1 / 60); } };
+window.__advanceAsync = async (sec) => { for (let t = 0; t < sec - 1e-9; t += 1 / 60) { const h = Math.min(1 / 60, sec - t); factory.player.update(h); factory.crowd.update(h); for (const ch of chars) ch.update(h); separateCharacters(chars); pw.step(h); await drapeWorld?.step(h); } };
 window.__drape = () => drapeWorld;
 window.__render = () => { const r = drapeWorld?.showResolved(); renderer.render(scene, camera); r?.(); };
 window.__settings = settings;
@@ -411,6 +426,7 @@ renderer.setAnimationLoop(() => {
   if (q.get('freeze') === null) {
     factory.player.update(dt);
     factory.crowd.update(dt);
+    shot.step(dt);
     for (const ch of chars) ch.update(dt);
     separateCharacters(chars);
     pw.step(dt);

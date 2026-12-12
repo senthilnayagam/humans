@@ -31,7 +31,7 @@ export class ScenePlayer {
     this.t = 0; this.fired = new Set(); this.playing = true;
     for (const a of this.scene.actors || []) {
       const ch = this.actor(a.who); if (!ch) continue;
-      if (a.start) ch.placeAt(a.start[0], 0, a.start[1], THREE.MathUtils.degToRad(a.facing || 0));
+      if (a.start) ch.placeAt(a.start[0], a.start[1], THREE.MathUtils.degToRad(a.facing || 0));
       ch.path = { type: 'still' }; ch.setState('idle'); ch.loco.gesture = null; ch.setPose(null, 0.01);
       if (ch.body.face) { ch.body.face.setExpression('neutral'); ch.body.face.talk = 0; }
     }

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // Factory panel: Character, Costume and Motion tabs. Free text goes to Claude when an API key is
 // set (kept in this browser only), otherwise to the offline parsers; every result is plain JSON
 // that can be edited, saved and loaded.
@@ -9,6 +10,7 @@ import { clothesCatalog, MH_HAIR } from '../body/mhbody.js';
 import { HAIR } from '../clothes/outfits.js';
 import { defaultHeight } from '../body/params.js';
 import { Crowd, CROWDS, MIXES } from './crowd.js';
+import { RESOLUTIONS, download } from './shot.js';
 
 const css = `
 #fx{position:fixed;left:10px;top:52px;width:360px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:rgba(24,24,28,.94);color:#e9e7e2;font:12px/1.4 system-ui,sans-serif;border-radius:8px;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.3)}
@@ -20,12 +22,12 @@ const css = `
 #fx .note{color:#aab;font-size:11px;margin:4px 0} #fx .slot{margin:6px 0} #fx .slot h4{margin:6px 0 3px;font-size:11px;text-transform:uppercase;color:#99a;letter-spacing:.05em}
 #fx .grid{display:flex;flex-wrap:wrap;gap:4px} #fx .it{width:62px;cursor:pointer;text-align:center;font-size:9px;color:#ccd;border:2px solid transparent;border-radius:4px;overflow:hidden}
 #fx .it img{width:58px;height:58px;display:block;margin:auto;background:#222} #fx .it.on{border-color:#7c8cff} #fx input[type=text],#fx input[type=password],#fx select{background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:3px 5px}
-#fx label{display:flex;align-items:center;gap:6px;margin:3px 0} #fx .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px} #fx .grid2 label{justify-content:space-between} #fx .grid2 select{max-width:110px} #fx .slot .grid2{grid-template-columns:1fr} #fx .slot .grid2 select{flex:1;max-width:none} #fx .cico{font-size:26px;line-height:44px;height:44px} #fx button[disabled]{opacity:.5} #fx .pkrow{display:flex;align-items:center;gap:6px;margin:3px 0} #fx .pkl{width:70px;color:#ccd;text-transform:capitalize} #fx button.pk{flex:1;display:flex;align-items:center;gap:6px;background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:2px 6px 2px 2px;cursor:pointer;min-width:0;text-align:left} #fx button.pk:hover{border-color:#7c8cff} #fx .pkt{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} #fx .pkc{color:#888} #fx .sw{width:30px;height:30px;border-radius:3px;background:#222 center/cover no-repeat;flex:none;display:flex;align-items:center;justify-content:center;color:#777} #fx .sw.eye,#fx .swb.eye{background-size:300%;background-position:81% 19%;background-repeat:no-repeat} #fx .swb.eye{height:72px;width:72px;border-radius:50%} #fx .it{overflow:hidden} #fx .pkpop{background:#1b1b20;border:1px solid #4a4a58;border-radius:6px;padding:6px;margin:2px 0 6px;max-height:300px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.4)} #fx .pkpop .pkf{width:100%;box-sizing:border-box;margin-bottom:6px} #fx .pkpop .it{width:76px} #fx .pkpop .it img{width:72px;height:72px} #fx .swb{width:72px;height:40px;margin:auto;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#888} #fx input[type=color]{width:26px;height:22px;padding:0;border:0;background:none}`;
+#fx label{display:flex;align-items:center;gap:6px;margin:3px 0} #fx .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px} #fx .grid2 label{justify-content:space-between} #fx .grid2 select{max-width:110px} #fx .slot .grid2{grid-template-columns:1fr} #fx .slot .grid2 select{flex:1;max-width:none} #fx .mk{display:flex;gap:2px;align-items:center;margin:2px 0} #fx .mk input{min-width:0;box-sizing:border-box} #fx .mk input[type=number]{width:44px;flex:none} #fx .mk input[type=text]{width:56px;flex:1} #fx .mk select{width:62px;flex:none} #fx .mk select[data-m=follow]{width:74px} #fx .mk button{padding:2px 4px;flex:none} #fx code{background:#111;padding:1px 4px;border-radius:3px;font-size:11px} #fx .fbtn{display:inline-flex;cursor:pointer} #fx .cico{font-size:26px;line-height:44px;height:44px} #fx button[disabled]{opacity:.5} #fx .pkrow{display:flex;align-items:center;gap:6px;margin:3px 0} #fx .pkl{width:70px;color:#ccd;text-transform:capitalize} #fx button.pk{flex:1;display:flex;align-items:center;gap:6px;background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:2px 6px 2px 2px;cursor:pointer;min-width:0;text-align:left} #fx button.pk:hover{border-color:#7c8cff} #fx .pkt{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} #fx .pkc{color:#888} #fx .sw{width:30px;height:30px;border-radius:3px;background:#222 center/cover no-repeat;flex:none;display:flex;align-items:center;justify-content:center;color:#777} #fx .sw.eye,#fx .swb.eye{background-size:300%;background-position:81% 19%;background-repeat:no-repeat} #fx .swb.eye{height:72px;width:72px;border-radius:50%} #fx .it{overflow:hidden} #fx .pkpop{background:#1b1b20;border:1px solid #4a4a58;border-radius:6px;padding:6px;margin:2px 0 6px;max-height:300px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.4)} #fx .pkpop .pkf{width:100%;box-sizing:border-box;margin-bottom:6px} #fx .pkpop .it{width:76px} #fx .pkpop .it img{width:72px;height:72px} #fx .swb{width:72px;height:40px;margin:auto;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#888} #fx input[type=color]{width:26px;height:22px;padding:0;border:0;background:none}`;
 
 export function mountFactory(app) {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'fx';
-  el.innerHTML = `<header><b>Factory</b><span class="tabs"><button data-t="build" class="on">Builder</button><button data-t="char">Describe</button><button data-t="cost">Costume</button><button data-t="mot">Motion</button><button data-t="crowd">Crowd</button><button data-t="key">⚙</button></span><button class="g" id="fxMin">–</button></header><div class="body"></div>`;
+  el.innerHTML = `<header><b>Factory</b><span class="tabs"><button data-t="build" class="on">Builder</button><button data-t="char">Describe</button><button data-t="cost">Costume</button><button data-t="mot">Motion</button><button data-t="crowd">Crowd</button><button data-t="shot">Shot</button><button data-t="key">⚙</button></span><button class="g" id="fxMin">–</button></header><div class="body"></div>`;
   document.body.appendChild(el);
   el.querySelector('#fxMin').onclick = () => el.classList.toggle('min');
   const body = el.querySelector('.body');
@@ -52,6 +54,8 @@ export function mountFactory(app) {
   const skinSwatch = (x) => { const a = [241, 211, 189], b = [62, 38, 26], t = Math.pow(x, 0.9); return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')})`; };
   document.addEventListener('click', () => el.querySelector('.pkpop')?.remove());
   const crowd = new Crowd(app);
+  let watchT = 0;
+  const watchPlay = () => { clearInterval(watchT); watchT = setInterval(() => { const sh = api.shot; if (tab !== 'shot' || !sh) return clearInterval(watchT); const T = el.querySelector('#fxShT'); if (T) { T.value = sh.t; el.querySelector('#fxShTv').textContent = sh.t.toFixed(2) + 's'; } if (!sh.playing) { clearInterval(watchT); render(); } }, 100); };
   const cs = { kind: 'walk', count: CROWDS.walk.count, mix: CROWDS.walk.mix, seed: 7, uniform: { march: '#3d4a2c', school: '#25304d' } };
   const COST_SLOTS = ['suit', 'dress', 'top', 'bottom', 'shoes', 'hat', 'glasses', 'beard'];
   const bs = { gender: 'female', age: 30, look: 'south indian', skin: 'medium', build: 'average', height: 'average', hair: 'long', hairColor: 'black', eyes: 'brown', expression: 'neutral', name: '', wear: { top: 'toigo_basic_tucked_t-shirt', bottom: 'toigo_long_full_skirt', shoes: 'toigo_ballet_flats' }, tints: {} };
@@ -194,6 +198,60 @@ export function mountFactory(app) {
       body.querySelector('#fxStrip').onclick = () => apply([], {});
       body.querySelector('#fxSaveC').onclick = () => { const c = app.selected(); c && download({ wear: c.outfit.wear || [], tints: c.outfit.tints || {} }, 'costume.json'); };
       body.querySelector('#fxLoadC').onclick = () => upload((j) => apply(j.wear || [], j.tints || {}));
+    } else if (tab === 'shot') {
+      const sh = api.shot; if (!sh) { body.innerHTML = '<div class="note">loading…</div>'; return; }
+      const R = sh.render, resKey = Object.keys(RESOLUTIONS).find((k) => RESOLUTIONS[k][0] === R.width && RESOLUTIONS[k][1] === R.height) || '1920×1080';
+      const followOpts = [['', 'fixed'], ...app.chars.map((c, i) => [String(i), `rides with ${c.user.name || c.user.preset || 'char ' + (i + 1)}`]), ...(crowd.active ? [['crowd', 'rides with the crowd']] : [])];
+      const fsel = (v, attrs) => `<select ${attrs}>${followOpts.map(([k, l]) => `<option value="${k}" ${String(v ?? '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+      const msel = (v, attrs) => `<select ${attrs}>${[['ease', 'ease'], ['linear', 'glide'], ['cut', 'cut']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+      const crowdActs = crowd.active ? ({ crossing: [['go', 'cross now']], march: [['halt', 'halt'], ['fwd', 'forward']], walk: [['halt', 'stop'], ['fwd', 'walk']], school: [['halt', 'stop'], ['fwd', 'walk']], stadium: [['goal', 'goal!'], ['up', 'everyone up'], ['down', 'sit down']] }[crowd.kind] || []) : [];
+      body.innerHTML = `<div class="note">A shot is the characters, the crowd, the scene timeline and a camera track. Mark camera views at times, preview, then export the JSON and render it from the command line.</div>
+        <div class="grid2"><label>Name <input type="text" data-r="name" value="${sh.name}" style="width:96px"></label>
+        <label>Size <select data-r="res">${(RESOLUTIONS[resKey][0] === R.width && RESOLUTIONS[resKey][1] === R.height ? '' : `<option selected>${R.width}×${R.height}</option>`) + Object.keys(RESOLUTIONS).map((k) => `<option ${k === resKey && RESOLUTIONS[k][0] === R.width && RESOLUTIONS[k][1] === R.height ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label>FPS <select data-r="fps">${[...new Set([24, 25, 30, 60, R.fps])].sort((a, b) => a - b).map((f) => `<option ${f === R.fps ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+        <label>Seconds <input type="number" data-r="duration" min="1" max="600" step="0.5" value="${R.duration}" style="width:64px"></label></div>
+        <label>Time <input type="range" id="fxShT" min="0" max="${R.duration}" step="0.05" value="${Math.min(sh.t, R.duration)}" style="flex:1"><b id="fxShTv">${sh.t.toFixed(2)}s</b></label>
+        <div class="slot"><h4>Camera marks</h4>
+          ${sh.marks.length ? sh.marks.map((m, i) => `<div class="mk" data-i="${i}"><input type="number" step="0.1" min="0" value="${m.t}" data-m="t" title="time (s)"><input type="text" value="${m.name}" data-m="name">${msel(m.move, 'data-m="move" title="how the camera gets here from the previous mark"')}${fsel(m.follow, 'data-m="follow"')}<button class="g" data-mk="go" title="look through it">👁</button><button class="g" data-mk="set" title="replace with the current view">⟲</button><button class="g" data-mk="del">✕</button></div>`).join('') : '<div class="note">No marks yet: frame a view with the mouse, set the time, and add it.</div>'}
+          <div class="row">${fsel('', 'id="fxShF"')}${msel('ease', 'id="fxShM"')}<button class="b" id="fxShAdd">＋ Mark this view at ${sh.t.toFixed(1)}s</button></div></div>
+        ${crowdActs.length || sh.events.length ? `<div class="slot"><h4>Crowd actions</h4>${sh.events.map((e, i) => `<div class="mk" data-e="${i}"><input type="number" step="0.1" min="0" value="${e.t}" data-ev="t">${e.crowd}<button class="g" data-evdel="${i}">✕</button></div>`).join('')}
+          ${crowdActs.length ? `<div class="row"><select id="fxShA">${crowdActs.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="g" id="fxShAddA">＋ at ${sh.t.toFixed(1)}s</button></div>` : ''}</div>` : ''}
+        <div class="row"><button class="b" id="fxShPlay">${sh.playing ? '■ Stop' : '▶ Preview'}</button><button class="g" id="fxShRe" title="rebuild everything from the shot, exactly as the command line will, then play">⟲ Rebuild & play</button></div>
+        <div class="row"><button class="g" id="fxShExp">⬇ Export shot JSON</button><button class="g" id="fxShImpB">⬆ Import shot JSON</button><input type="file" id="fxShImp" accept=".json,application/json" hidden></div>
+        <div class="note">Render on your machine (in the project folder):<br><code>node tools/render.mjs ${sh.name}.json</code><br>→ <code>renders/${sh.name}.mp4</code>, ${R.width}×${R.height}, ${R.fps} fps, ${R.duration}s. Options: <code>--png</code> <code>--frames</code> <code>--headed</code> <code>--from 2 --to 5</code>.</div>`;
+      const T = body.querySelector('#fxShT');
+      T.oninput = () => { sh.stop(); sh.t = +T.value; body.querySelector('#fxShTv').textContent = sh.t.toFixed(2) + 's'; sh._cameraNow(sh.t); body.querySelector('#fxShAdd').textContent = `＋ Mark this view at ${sh.t.toFixed(1)}s`; };
+      T.onchange = () => render();
+      body.querySelectorAll('[data-r]').forEach((x) => x.onchange = () => {
+        const k = x.dataset.r;
+        if (k === 'name') sh.name = x.value.replace(/[^\w.-]+/g, '_') || 'shot';
+        else if (k === 'res') [R.width, R.height] = RESOLUTIONS[x.value] || x.value.split('×').map(Number);
+        else R[k] = +x.value;
+        render();
+      });
+      const fval = (v) => (v === '' ? null : v === 'crowd' ? 'crowd' : +v);
+      body.querySelector('#fxShAdd').onclick = () => { sh.addMark(sh.t, { follow: fval(body.querySelector('#fxShF').value), move: body.querySelector('#fxShM').value }); render(); };
+      body.querySelectorAll('.mk[data-i]').forEach((row) => {
+        const i = +row.dataset.i, m = sh.marks[i];
+        row.querySelectorAll('[data-m]').forEach((x) => x.onchange = () => {
+          const k = x.dataset.m;
+          if (k === 't') { m.t = +x.value; sh.marks.sort((a, b) => a.t - b.t); if (m.t > R.duration) R.duration = Math.ceil(m.t + 1); }
+          else if (k === 'follow') { const w = sh._world(m); m.follow = fval(x.value); const a = m.follow !== null ? sh._anchor(m.follow) : new THREE.Vector3(); m.pos = w.pos.sub(a).toArray(); m.target = w.target.sub(a).toArray(); }
+          else m[k] = x.value;
+          render();
+        });
+        row.querySelector('[data-mk="go"]').onclick = () => { sh.stop(); sh.t = m.t; sh._cameraNow(m.t); render(); };
+        row.querySelector('[data-mk="set"]').onclick = () => { sh.marks.splice(i, 1); sh.addMark(m.t, { follow: m.follow, move: m.move, name: m.name }); render(); };
+        row.querySelector('[data-mk="del"]').onclick = () => { sh.marks.splice(i, 1); render(); };
+      });
+      body.querySelectorAll('[data-ev]').forEach((x) => x.onchange = () => { sh.events[+x.closest('[data-e]').dataset.e].t = +x.value; sh.events.sort((a, b) => a.t - b.t); render(); });
+      body.querySelectorAll('[data-evdel]').forEach((x) => x.onclick = () => { sh.events.splice(+x.dataset.evdel, 1); render(); });
+      body.querySelector('#fxShAddA')?.addEventListener('click', () => { sh.events.push({ t: +sh.t.toFixed(2), crowd: body.querySelector('#fxShA').value }); sh.events.sort((a, b) => a.t - b.t); render(); });
+      body.querySelector('#fxShPlay').onclick = () => { if (sh.playing) sh.stop(); else sh.start(); render(); watchPlay(); };
+      body.querySelector('#fxShRe').onclick = async () => { const cfg = sh.export(); try { await sh.apply(cfg); sh.start(); } catch (e) { status('shot: ' + e.message); console.error(e); } render(); watchPlay(); };
+      body.querySelector('#fxShExp').onclick = () => { download(sh.name + '.json', JSON.stringify(sh.export(), null, 1)); status(`shot exported: ${sh.name}.json — put it in the project folder and run node tools/render.mjs ${sh.name}.json`); };
+      body.querySelector('#fxShImpB').onclick = () => body.querySelector('#fxShImp').click();
+      body.querySelector('#fxShImp').onchange = async (ev) => { const f = ev.target.files[0]; if (!f) return; try { await sh.apply(JSON.parse(await f.text())); } catch (e) { status('shot: ' + e.message); console.error(e); } render(); };
     } else if (tab === 'crowd') {
       const d = CROWDS[cs.kind];
       const acts = { crossing: [['go', '🚦 Cross now']], march: [['halt', '✋ Halt'], ['fwd', '▶ Forward']], walk: [['halt', '✋ Stop'], ['fwd', '▶ Walk']], school: [['halt', '✋ Stop'], ['fwd', '▶ Walk']], stadium: [['goal', '⚽ Goal!'], ['up', '🙌 Everyone up'], ['down', '🪑 Sit down']], park: [] }[cs.kind] || [];
@@ -251,5 +309,6 @@ export function mountFactory(app) {
   }
   el.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; render(); });
   render();
-  return { player, render, crowd, onSelect: () => { if (tab === 'cost') render(); }, builder: { state: bs, spec: builderSpec, randomize: randomizeBuilder } };
+  const api = { player, render, crowd, onSelect: () => { if (tab === 'cost') render(); }, builder: { state: bs, spec: builderSpec, randomize: randomizeBuilder } };
+  return api;
 }
