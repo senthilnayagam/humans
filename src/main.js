@@ -270,7 +270,7 @@ pw.onStep.push((h) => { for (const ch of chars) ch.stepPhysics(h, pw.clothWorld)
   // body colliders would jump the whole distance walked in its first step)
   if (drapeWorld) { for (const ch of chars) for (const c of ch.cloths) if (c.ready) c.reset(); drapeWorld.placed(); }
   await Promise.all(chars.flatMap((c) => c.cloths.map((k) => k.ready)).filter(Boolean));
-  setStatus(`${chars.length} characters — ${chars.reduce((a, c) => a + c.stats.tris, 0).toLocaleString()} body tris — cloth: ${drapeWorld ? `three-drape on WebGPU (${drapeWorld.drape.precision})` : 'position-based (no WebGPU)'}`);
+  setStatus(`${chars.length} characters — ${chars.reduce((a, c) => a + c.stats.tris, 0).toLocaleString()} body tris — cloth: ${drapeWorld ? `three-drape on WebGPU (${drapeWorld.precision})` : 'position-based (no WebGPU)'}`);
   window.__ready = true;
 })();
 window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, select: (i) => select(chars[i]), importFile, rebuildSelected, removeSelected };
@@ -278,7 +278,8 @@ window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const
 // awaits each cloth step (the WebGPU solver is asynchronous): for tests and captures
 window.__advanceAsync = async (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); await drapeWorld?.step(1 / 60); } };
 window.__drape = () => drapeWorld;
-window.__render = () => renderer.render(scene, camera);
+window.__render = () => { const r = drapeWorld?.showResolved(); renderer.render(scene, camera); r?.(); };
+window.__settings = settings;
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -292,7 +293,10 @@ renderer.setAnimationLoop(() => {
   }
   drawColliders();
   controls.update();
+  // draw characters in the pose their cloth was solved against (see DrapeWorld.showResolved)
+  const restorePose = drapeWorld && !settings.noSync ? drapeWorld.showResolved() : null;
   if (!q.has('norender')) renderer.render(scene, camera); // ?norender: headless tests on a software GPU
+  restorePose?.();
 });
 window.THREE = THREE;
 window.__cam = (x, y, z, tx, ty, tz) => { camera.position.set(x, y, z); controls.target.set(tx, ty, tz); controls.update(); };
