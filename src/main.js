@@ -3,8 +3,9 @@ import GUI from 'lil-gui';
 import { createScene } from './scene.js';
 import { buildBody } from './body/bodyClient.js';
 import { PRESETS, defaultHeight } from './body/params.js';
-import { makeProceduralBody } from './character/makeBody.js';
-import { Character } from './character/character.js';
+import { makeProceduralBody, makeColliderProxy } from './character/makeBody.js';
+import { DrapeWorld } from './physics/drape.js';
+import { Character, separateCharacters } from './character/character.js';
 import { PhysicsWorld } from './physics/world.js';
 import { OUTFITS, TOPS, BOTTOMS, SHOES, HAIR } from './clothes/outfits.js';
 import { loadGLB, setupImported, exportGLB } from './io/glb.js';
@@ -26,6 +27,7 @@ pw.addBox([4.2, 0.35, 2.8], [1.6, 0.12, 2.4], { rotX: -0.38, color: '#8f8270', n
 
 const chars = [];
 let selected = null;
+let drapeWorld = null; // three-drape (WebGPU) cloth; null -> position-based fallback
 const VOX = { fine: 0.0045, normal: 0.0055, fast: 0.0075 };
 const settings = { quality: q.get('q') || 'normal', layout: q.get('layout') || 'stroll', wind: 1.5, springs: 1, slowmo: false, colliders: false, skeleton: false, ballSpeed: 14 };
 
@@ -39,11 +41,12 @@ async function spawn(preset, user = {}, outfit = null, slot = chars.length, atta
   const u = { ...PRESETS[preset], ...user, preset };
   setStatus('building ' + preset + '…');
   const t0 = performance.now();
-  const data = await buildBody(u, VOX[settings.quality]);
+  const [data, coarse] = await Promise.all([buildBody(u, VOX[settings.quality]), drapeWorld ? buildBody(u, 0.016) : null]);
   const body = makeProceduralBody(data, u);
   const ch = new Character({ body, P: data.P, colliders: data.colliders, user: u, seed: slot + 1 });
   ch.onHit = onHit;
   ch.landmarks = null;
+  if (drapeWorld) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, makeColliderProxy(coarse, body)); }
   ch.dressUp(outfit || { ...OUTFITS[preset] });
   if (attach) ch.attach(scene, pw);
   ch.stats = { tris: data.index.length / 3, ms: Math.round(performance.now() - t0) };
@@ -55,7 +58,7 @@ function layoutChar(ch, i, n) {
   if (settings.layout === 'lineup') {
     ch.path = { type: 'still' }; ch.placeAt((i - (n - 1) / 2) * 0.95, 0, 0, 0); ch.setState(ch.state || 'idle');
   } else {
-    const radius = 1.2 + (i % 4) * 0.5 + Math.floor(i / 4) * 0.25; // fits inside the clear area; avoidance handles the rest
+    const radius = 1.05 + (i % 4) * 0.58 + Math.floor(i / 4) * 0.29; // fits inside the clear area; avoidance handles the rest
     const a = i * 1.7;
     ch.path = { type: 'circle', center: new THREE.Vector3(0, 0, 0), radius, dir: i % 2 ? -1 : 1 };
     ch.placeAt(Math.cos(a) * radius, Math.sin(a) * radius, 0);
@@ -63,6 +66,8 @@ function layoutChar(ch, i, n) {
     ch.setState(['walk', 'walk', 'jog', 'walk', 'run'][i % 5]);
   }
   ch.obstacles = pw.clothWorld.boxes;
+  ch.others = chars;
+  drapeWorld?.placed();
   ch.springs.reset();
   for (const c of ch.cloths) c.reset();
 }
@@ -106,7 +111,7 @@ fAct.add({ del: () => removeSelected() }, 'del').name('✕ Remove');
 
 fWorld.add(settings, 'layout', ['stroll', 'lineup']).onChange(relayout);
 fWorld.add(settings, 'quality', Object.keys(VOX)).name('mesh quality (new builds)');
-fWorld.add(settings, 'wind', 0, 8, 0.1).onChange((v) => pw.clothWorld.wind.set(v, 0, v * 0.35));
+fWorld.add(settings, 'wind', 0, 8, 0.1).onChange((v) => { pw.clothWorld.wind.set(v, 0, v * 0.35); drapeWorld?.wind.set(v, 0, v * 0.35); });
 fWorld.add(settings, 'springs', 0, 2, 0.05).name('jiggle').onChange((v) => chars.forEach((c) => (c.springs.strength = v)));
 fWorld.add(settings, 'ballSpeed', 4, 30, 1).name('ball speed');
 fWorld.add(settings, 'slowmo').name('slow motion');
@@ -187,6 +192,7 @@ async function importFile(file) {
     const ch = new Character({ body, P, colliders: [], user: { preset: file.name, hair: 'none' }, seed: chars.length + 1, source: 'glb' });
     setupImported(ch);
     ch.onHit = onHit;
+    if (drapeWorld) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, body.main); }
     ch.dressUp({ top: 'none', bottom: 'none', shoes: 'barefoot' });
     ch.attach(scene, pw);
     chars.push(ch); relayout(); select(ch); updateHelpers();
@@ -249,6 +255,8 @@ function drawColliders() {
 // ---------------------------------------------------------------- startup
 pw.onStep.push((h) => { for (const ch of chars) ch.stepPhysics(h, pw.clothWorld); });
 (async () => {
+  if (q.get('cloth') !== 'pbd') drapeWorld = await DrapeWorld.create(pw);
+  if (drapeWorld) drapeWorld.wind.set(settings.wind, 0, settings.wind * 0.35);
   const names = (q.get('who') || 'male,female,boy,girl').split(',');
   const built = await Promise.all(names.map((n, i) => spawn(n, {}, null, i)));
   chars.push(...built);
@@ -258,11 +266,19 @@ pw.onStep.push((h) => { for (const ch of chars) ch.stepPhysics(h, pw.clothWorld)
   select(chars[0]);
   camera.position.set(0, 2.4, 8.5); controls.target.set(0, 0.9, 0);
   if (q.get('cam') === 'close') { camera.position.set(1.6, 1.5, 3.4); controls.target.set(0, 1.0, 0); }
-  setStatus(`${chars.length} characters — ${chars.reduce((a, c) => a + c.stats.tris, 0).toLocaleString()} body tris`);
+  // solver cloth starts from the pose after the settle loop (attached earlier, its pins and the
+  // body colliders would jump the whole distance walked in its first step)
+  if (drapeWorld) { for (const ch of chars) for (const c of ch.cloths) if (c.ready) c.reset(); drapeWorld.placed(); }
+  await Promise.all(chars.flatMap((c) => c.cloths.map((k) => k.ready)).filter(Boolean));
+  setStatus(`${chars.length} characters — ${chars.reduce((a, c) => a + c.stats.tris, 0).toLocaleString()} body tris — cloth: ${drapeWorld ? `three-drape on WebGPU (${drapeWorld.drape.precision})` : 'position-based (no WebGPU)'}`);
   window.__ready = true;
 })();
 window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, select: (i) => select(chars[i]), importFile, rebuildSelected, removeSelected };
-window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); pw.step(1 / 60); } };
+window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); drapeWorld?.step(1 / 60); } };
+// awaits each cloth step (the WebGPU solver is asynchronous): for tests and captures
+window.__advanceAsync = async (sec) => { for (let t = 0; t < sec; t += 1 / 60) { for (const ch of chars) ch.update(1 / 60); separateCharacters(chars); pw.step(1 / 60); await drapeWorld?.step(1 / 60); } };
+window.__drape = () => drapeWorld;
+window.__render = () => renderer.render(scene, camera);
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -270,11 +286,13 @@ renderer.setAnimationLoop(() => {
   if (settings.slowmo) dt *= 0.25;
   if (q.get('freeze') === null) {
     for (const ch of chars) ch.update(dt);
+    separateCharacters(chars);
     pw.step(dt);
+    drapeWorld?.step(dt); // not awaited: three-drape overlaps a step with the last one's readback
   }
   drawColliders();
   controls.update();
-  renderer.render(scene, camera);
+  if (!q.has('norender')) renderer.render(scene, camera); // ?norender: headless tests on a software GPU
 });
 window.THREE = THREE;
 window.__cam = (x, y, z, tx, ty, tz) => { camera.position.set(x, y, z); controls.target.set(tx, ty, tz); controls.update(); };
