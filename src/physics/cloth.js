@@ -311,10 +311,13 @@ export class Cloth {
 
 // ------------------------------------------------------------ builders
 // Body cross-section radius at height y (bind space) for each angle.
-function sectionRadius(src, y, band, bins) {
+// Largest body radius per angular bin at height y, around the y axis. Arm and hand vertices are
+// skipped: in an A-posed bind pose (MakeHuman) the hands hang at skirt height.
+function sectionRadius(src, y, band, bins, skip = null) {
   const R = new Float32Array(bins);
   for (let i = 0; i < src.nV; i++) {
     const py = src.pos[i * 3 + 1]; if (Math.abs(py - y) > band) continue;
+    if (skip && skip[src.si[i * 4]]) continue;
     const x = src.pos[i * 3], z = src.pos[i * 3 + 2];
     if (Math.abs(x) > 0.3 * 2) continue;
     const a = Math.atan2(x, z), r = Math.hypot(x, z);
@@ -339,14 +342,15 @@ export function makeSkirt(ch, { length = 0.55, flare = 0.35, color = '#7a2b3a', 
   const drape = !!ch.drapeWorld;
   const len = length * (L.hipY - L.ankleY) + (y0 - L.hipY);
   let cols = 44;
+  const arms = ch.body.skeleton.bones.map((b) => /Arm|Hand/.test(b.name));
   if (drape) {
-    const s = sectionRadius(src, y0, 0.012 * H, 32);
+    const s = sectionRadius(src, y0, 0.012 * H, 32, arms);
     const circ = s.reduce((a, r) => a + r, 0) / s.length * Math.PI * 2;
     cols = Math.max(20, Math.min(40, Math.round(circ / 0.024 / 2) * 2));
   }
   const rows = Math.max(drape ? 7 : 8, Math.round(len / (drape ? 0.028 : 0.03)) + 1);
-  const sec = sectionRadius(src, y0, 0.012 * H, cols);
-  const hipSec = sectionRadius(src, L.hipY - 0.03 * H, 0.015 * H, cols);
+  const sec = sectionRadius(src, y0, 0.012 * H, cols, arms);
+  const hipSec = sectionRadius(src, L.hipY - 0.03 * H, 0.015 * H, cols, arms);
   const restFn = (r, c, out) => {
     const a = (c / cols) * Math.PI * 2 - Math.PI + Math.PI / cols;
     const t = r / (rows - 1);
