@@ -38,7 +38,7 @@ export class Character {
 
   setState(s) { this.state = s; this.loco.setState(s); }
 
-  placeAt(x, z, heading = 0) { this.group.position.set(x, 0, z); this.heading = heading; this.group.rotation.y = heading; }
+  placeAt(x, z, heading = 0) { this.group.position.set(x, 0, z); this.heading = heading; this.group.rotation.set(0, heading, 0); }
 
   // Steering along a path (circle / line / still) at the locomotion speed.
   _move(dt) {
@@ -64,7 +64,7 @@ export class Character {
       this.group.position.x += Math.sin(this.heading) * v * dt;
       this.group.position.z += Math.cos(this.heading) * v * dt;
     }
-    this.group.rotation.y = this.heading;
+    this.group.rotation.set(0, this.heading, 0); // all three: a quaternion copied in (pose sync) can leave x = z = π
   }
 
   // Steer away from obstacle footprints (boxes: {center, half, quat, qinv}).
