@@ -9,6 +9,7 @@ import { Character, separateCharacters } from './character/character.js';
 import { PhysicsWorld } from './physics/world.js';
 import { OUTFITS, TOPS, BOTTOMS, SHOES, HAIR } from './clothes/outfits.js';
 import { loadGLB, setupImported, exportGLB } from './io/glb.js';
+import { buildMHBody, loadMHAssets } from './body/mhbody.js';
 
 const q = new URLSearchParams(location.search);
 const { renderer, scene, camera, controls, sun } = createScene(document.getElementById('app'));
@@ -29,7 +30,7 @@ const chars = [];
 let selected = null;
 let drapeWorld = null; // three-drape (WebGPU) cloth; null -> position-based fallback
 const VOX = { fine: 0.0045, normal: 0.0055, fast: 0.0075 };
-const settings = { quality: q.get('q') || 'normal', layout: q.get('layout') || 'stroll', wind: 1.5, springs: 1, slowmo: false, colliders: false, skeleton: false, ballSpeed: 14 };
+const settings = { body: q.get('body') === 'sdf' ? 'procedural' : 'realistic', quality: q.get('q') || 'normal', layout: q.get('layout') || 'stroll', wind: 1.5, springs: 1, slowmo: false, colliders: false, skeleton: false, ballSpeed: 14 };
 
 function onHit(ch, ball, bone) {
   const v = ball.velocity;
@@ -41,15 +42,25 @@ async function spawn(preset, user = {}, outfit = null, slot = chars.length, atta
   const u = { ...PRESETS[preset], ...user, preset };
   setStatus('building ' + preset + '…');
   const t0 = performance.now();
-  const [data, coarse] = await Promise.all([buildBody(u, VOX[settings.quality]), drapeWorld ? buildBody(u, 0.016) : null]);
-  const body = makeProceduralBody(data, u);
-  const ch = new Character({ body, P: data.P, colliders: data.colliders, user: u, seed: slot + 1 });
+  let ch, tris;
+  if (settings.body === 'realistic') {
+    const { body, P } = await buildMHBody({ ...u, subdiv: settings.quality === 'fast' ? 0 : 1 });
+    ch = new Character({ body, P, colliders: [], user: u, seed: slot + 1, source: 'mh' });
+    setupImported(ch);
+    if (drapeWorld) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, body.collider); }
+    tris = body.main.geometry.index.count / 3;
+  } else {
+    const [data, coarse] = await Promise.all([buildBody(u, VOX[settings.quality]), drapeWorld ? buildBody(u, 0.016) : null]);
+    const body = makeProceduralBody(data, u);
+    ch = new Character({ body, P: data.P, colliders: data.colliders, user: u, seed: slot + 1 });
+    ch.landmarks = null;
+    if (drapeWorld) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, makeColliderProxy(coarse, body)); }
+    tris = data.index.length / 3;
+  }
   ch.onHit = onHit;
-  ch.landmarks = null;
-  if (drapeWorld) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, makeColliderProxy(coarse, body)); }
   ch.dressUp(outfit || { ...OUTFITS[preset] });
   if (attach) ch.attach(scene, pw);
-  ch.stats = { tris: data.index.length / 3, ms: Math.round(performance.now() - t0) };
+  ch.stats = { tris, ms: Math.round(performance.now() - t0) };
   setStatus(`${preset}: ${ch.stats.tris.toLocaleString()} tris, built in ${ch.stats.ms} ms`);
   return ch;
 }
@@ -110,6 +121,7 @@ fAct.add({ ex: () => exportSelected() }, 'ex').name('⬇ Export GLB');
 fAct.add({ del: () => removeSelected() }, 'del').name('✕ Remove');
 
 fWorld.add(settings, 'layout', ['stroll', 'lineup']).onChange(relayout);
+fWorld.add(settings, 'body', ['realistic', 'procedural']).name('body (new builds)');
 fWorld.add(settings, 'quality', Object.keys(VOX)).name('mesh quality (new builds)');
 fWorld.add(settings, 'wind', 0, 8, 0.1).onChange((v) => { pw.clothWorld.wind.set(v, 0, v * 0.35); drapeWorld?.wind.set(v, 0, v * 0.35); });
 fWorld.add(settings, 'springs', 0, 2, 0.05).name('jiggle').onChange((v) => chars.forEach((c) => (c.springs.strength = v)));
@@ -132,7 +144,7 @@ function outfitFromEdit() {
 function select(ch) {
   selected = ch;
   if (!ch) return;
-  if (!ch.source || ch.source === 'procedural') Object.assign(edit, ch.user);
+  if (!ch.source || ch.source === 'procedural' || ch.source === 'mh') Object.assign(edit, ch.user);
   Object.assign(edit, ch.outfit || {});
   edit.state = ch.loco.gesture === 'wave' ? 'wave' : (ch.state || 'idle');
   gui.controllersRecursive().forEach((c) => c.updateDisplay());
