@@ -9,6 +9,7 @@ page.on('pageerror', (e) => logs.push('PAGEERROR: ' + e.message));
 await page.goto('http://localhost:5173/' + query);
 try { await page.waitForFunction(() => window.__ready === true, null, { timeout: 120000 }); } catch (e) { logs.push('TIMEOUT'); }
 if (process.env.ADV) await page.evaluate((s) => window.__advance(s), +process.env.ADV);
+if (process.env.EVAL) console.log('EVAL', JSON.stringify(await page.evaluate(process.env.EVAL)));
 if (process.env.CAM) await page.evaluate((c) => window.__cam(...c.split(',').map(Number)), process.env.CAM);
 await page.waitForTimeout(+(process.env.WAIT || 1500));
 await page.screenshot({ path: out });
