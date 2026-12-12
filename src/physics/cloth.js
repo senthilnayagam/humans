@@ -3,6 +3,7 @@
 // collisions: character capsules, ground, world boxes and balls.
 import * as THREE from 'three';
 import { makeFabricMaterial } from '../clothes/fabric.js';
+import { DrapeGarment, DRAPE_MATERIALS } from './drape.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 
@@ -19,7 +20,7 @@ export function skinPoint(skeleton, bindPos, si, sw, out) {
 }
 
 // nearest body vertex (bind space) -> its weights
-function nearestWeights(src, p) {
+export function nearestWeights(src, p) {
   let best = 1e9, bi = 0;
   for (let i = 0; i < src.nV; i++) {
     const dx = src.pos[i * 3] - p.x, dy = src.pos[i * 3 + 1] - p.y, dz = src.pos[i * 3 + 2] - p.z;
@@ -308,11 +309,22 @@ function sectionRadius(src, y, band, bins) {
   return R;
 }
 
+// Skirt / dress skirt: a tube from the waist, pinned for two rows, flaring to the hem.
+// With three-drape (ch.drapeWorld) the grid is coarser (~2.5 cm), which suits the learned
+// solver's stability limit and its cost; the position-based fallback keeps the fine grid.
 export function makeSkirt(ch, { length = 0.55, flare = 0.35, color = '#7a2b3a', kind = 'jersey', waist } = {}) {
   const P = ch.P, H = P.H, L = ch.landmarks;
   const src = ch.bodySource;
   const y0 = waist ?? (L.hipsY + 0.03 * H);
-  const cols = 44, len = length * (L.hipY - L.ankleY) + (y0 - L.hipY), rows = Math.max(8, Math.round(len / 0.03));
+  const drape = !!ch.drapeWorld;
+  const len = length * (L.hipY - L.ankleY) + (y0 - L.hipY);
+  let cols = 44;
+  if (drape) {
+    const s = sectionRadius(src, y0, 0.012 * H, 32);
+    const circ = s.reduce((a, r) => a + r, 0) / s.length * Math.PI * 2;
+    cols = Math.max(20, Math.min(40, Math.round(circ / 0.024 / 2) * 2));
+  }
+  const rows = Math.max(drape ? 7 : 8, Math.round(len / (drape ? 0.028 : 0.03)) + 1);
   const sec = sectionRadius(src, y0, 0.012 * H, cols);
   const hipSec = sectionRadius(src, L.hipY - 0.03 * H, 0.015 * H, cols);
   const restFn = (r, c, out) => {
@@ -323,14 +335,15 @@ export function makeSkirt(ch, { length = 0.55, flare = 0.35, color = '#7a2b3a', 
     const rad = (r === 0 ? sec[c] + 0.004 * H : hug + Math.max(0, y0 - y) * flare);
     out.set(Math.sin(a) * rad, y, Math.cos(a) * rad);
   };
-  return new Cloth(ch, { rows, cols, wrap: true, restFn, color, kind, thick: 0.006 * H / 1.7, stiffness: 0.9, bend: 0.25, colliders: ['Hips', 'Spine', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'], name: 'Skirt', inflate: 1.22, pinRows: 2, antiTwist: 0.08 });
+  if (drape) return new DrapeGarment(ch, ch.drapeWorld, { rows, cols, wrap: true, restFn, pinRows: 2, color, kind, name: 'Skirt', material: DRAPE_MATERIALS.skirt });
+  return new Cloth(ch, { rows, cols, wrap: true, restFn, color, kind, thick: 0.006 * H / 1.7, stiffness: 0.9, bend: 0.25, colliders: ['Hips', 'Spine', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'], name: 'Skirt', inflate: 1.22, pinRows: 2, antiTwist: 0.15 });
 }
 
 export function makeLongHair(ch, { length = 0.32, color = '#151010' } = {}) {
   const P = ch.P, H = P.H, hh = P.headH, L = ch.landmarks;
-  const head = ch.rig.restOf('Head');
   const cy = L.chinY;
-  const cols = 18, rows = 14;
+  const drape = !!ch.drapeWorld;
+  const cols = drape ? 11 : 18, rows = drape ? 11 : 14;
   const len = length * (H / 1.6);
   const R = 0.36 * hh;
   const c0 = new THREE.Vector3(0, cy + 0.6 * hh, -0.05 * hh);
@@ -338,14 +351,23 @@ export function makeLongHair(ch, { length = 0.32, color = '#151010' } = {}) {
     const a = -1.45 + (c / (cols - 1)) * 2.9;        // around the back, ear to ear
     const t = r / (rows - 1);
     const ang0 = 0.35;                                // start above the ear line
-    if (r === 0) { out.set(Math.sin(a) * R * 1.02, c0.y + Math.cos(a) * 0.0 + R * Math.sin(ang0) , c0.z - Math.cos(a) * R * 1.02); return; }
+    if (r === 0) { out.set(Math.sin(a) * R * 1.02, c0.y + R * Math.sin(ang0), c0.z - Math.cos(a) * R * 1.02); return; }
     if (r === 1) { out.set(Math.sin(a) * R * 1.12, c0.y + R * 0.1, c0.z - Math.cos(a) * R * 1.12); return; }
     const drop = (t - 1 / (rows - 1)) * len;
+    if (drape) {
+      // falls together behind the neck and down the back instead of flaring out like a cone
+      const k = Math.min(1, drop / (0.45 * hh)), ks = k * k * (3 - 2 * k);
+      const rx = R * (1.12 - 0.62 * ks), rz = R * (1.12 - 0.3 * ks) + 0.04 * hh * ks;
+      out.set(Math.sin(a) * rx, c0.y - drop, c0.z - Math.cos(a) * rz);
+      return;
+    }
     out.set(Math.sin(a) * R * (1.15 + t * 0.25), c0.y - drop, c0.z - Math.cos(a) * R * (1.15 + t * 0.1));
   };
+  if (drape) return new DrapeGarment(ch, ch.drapeWorld, { rows, cols, wrap: false, restFn, pinRows: 2, color, kind: 'hair', name: 'LongHair', uvScale: 6, material: DRAPE_MATERIALS.hair });
   return new Cloth(ch, { rows, cols, wrap: false, restFn, pinRows: 2, color, kind: 'hair', thick: 0.008, stiffness: 0.6, bend: 0.15, colliders: ['Head', 'Neck', 'Spine2', 'LeftArm', 'RightArm', 'Spine'], drag: 0.04, name: 'LongHair', uvScale: 6 });
 }
 
+// The ponytail is a single strand (no surface for a cloth solver), so it stays a spring chain.
 export function makePonytail(ch, { length = 0.28, color = '#151010' } = {}) {
   const P = ch.P, H = P.H, hh = P.headH, L = ch.landmarks;
   const cy = L.chinY;
