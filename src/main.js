@@ -8,7 +8,7 @@ import { DrapeWorld } from './physics/drape.js';
 import { Character, separateCharacters } from './character/character.js';
 import { PhysicsWorld } from './physics/world.js';
 import { OUTFITS, TOPS, BOTTOMS, SHOES, HAIR } from './clothes/outfits.js';
-import { loadGLB, setupImported, exportGLB } from './io/glb.js';
+import { loadGLB, setupImported, exportGLB, GLB_SIZES } from './io/glb.js';
 import { buildMHBody, loadMHAssets } from './body/mhbody.js';
 import { loadClips } from './anim/mocap.js';
 import { EXPRESSIONS } from './face/arkit.js';
@@ -175,6 +175,8 @@ fOut.add({ apply: () => redressSelected() }, 'apply').name('✓ Apply outfit (fa
 fAct.add(edit, 'state', ['idle', 'walk', 'jog', 'run', 'wave', 'dance']).onChange((s) => { if (!selected) return; selected.loco.gesture = s === 'wave' ? 'wave' : null; selected.setState(s === 'wave' ? 'idle' : s); if (s === 'idle' || s === 'wave' || s === 'dance') selected.path = { type: 'still' }; else if (selected.path.type === 'still' && settings.layout === 'stroll') layoutChar(selected, chars.indexOf(selected), chars.length); });
 fAct.add({ rag: () => selected?.goRagdoll(new THREE.Vector3(0, 30, -60).applyAxisAngle(new THREE.Vector3(0, 1, 0), selected.heading)) }, 'rag').name('Ragdoll (R)');
 fAct.add({ up: () => selected?.recover() }, 'up').name('Get up (G)');
+const exportOpts = { size: 'compact' };
+fAct.add(exportOpts, 'size', Object.fromEntries(Object.entries(GLB_SIZES).map(([k, v]) => [v, k]))).name('GLB size');
 fAct.add({ ex: () => exportSelected() }, 'ex').name('⬇ Export GLB');
 fAct.add({ del: () => removeSelected() }, 'del').name('✕ Remove');
 
@@ -272,9 +274,12 @@ function removeSelected() {
 async function exportSelected() {
   if (!selected) return;
   setStatus('exporting…');
-  const blob = await exportGLB(selected);
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `human_${selected.user.preset || 'imported'}.glb`; a.click();
-  setStatus('exported GLB (body + skinned clothes; simulated cloth/hair is not included)');
+  const size = exportOpts.size;
+  try {
+    const blob = await exportGLB(selected, size);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `human_${selected.user.preset || 'imported'}${size === 'full' ? '' : '_' + size}.glb`; a.click();
+    setStatus(`exported GLB, ${(blob.size / 1e6).toFixed(1)} MB (${GLB_SIZES[size]}; body + skinned clothes; simulated cloth/hair is not included)`);
+  } catch (e) { console.error(e); setStatus('export failed: ' + e.message); }
 }
 
 // ---------------------------------------------------------------- GLB import

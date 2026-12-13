@@ -183,12 +183,35 @@ export function decodeSkin(idxAttr, wAttr) {
   return { si, sw };
 }
 
-export async function exportGLB(ch) {
+// size: 'full'    three.js's GLTFExporter as is (every facial-expression target stored in full,
+//                  PNG textures): biggest, opens anywhere
+//       'compact' expression targets stored sparse (only the vertices they move) and textures as
+//                  WebP: lossless geometry, about a third of the size; opens in Blender 4.x, Unity,
+//                  Unreal, three.js
+//       'web'     compact + meshopt compression (quantised, a few % of the size): three.js, Babylon,
+//                  Unity glTFast; Blender can't open it
+export const GLB_SIZES = { compact: 'Compact (Blender-safe)', web: 'Web (smallest, meshopt)', full: 'Full (uncompressed)' };
+export async function exportGLB(ch, size = 'full') {
   const snap = snapshotRestPose(ch);
   let res;
   try { res = await new GLTFExporter().parseAsync(snap, { binary: true, onlyVisible: true }); }
   finally { for (const g of snap.ownedGeometries || []) g.dispose(); }
+  if (size !== 'full') res = await compactGLB(res, size);
   return new Blob([res], { type: 'model/gltf-binary' });
+}
+
+export async function compactGLB(buffer, size = 'compact') {
+  // loaded on demand: none of this is needed until someone exports
+  const [{ WebIO }, { ALL_EXTENSIONS }, F, { MeshoptEncoder, MeshoptDecoder }] = await Promise.all([
+    import('@gltf-transform/core'), import('@gltf-transform/extensions'), import('@gltf-transform/functions'), import('meshoptimizer'),
+  ]);
+  await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
+  const io = new WebIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+  const doc = await io.readBinary(new Uint8Array(buffer));
+  const steps = [F.dedup(), F.sparse(), F.textureCompress({ targetFormat: 'webp', quality: 90 })];
+  if (size === 'web') steps.push(F.meshopt({ encoder: MeshoptEncoder, level: 'high' }));
+  await doc.transform(...steps);
+  return io.writeBinary(doc);
 }
 
 // Synchronously clone the character in its rest (bind) pose, then restore the
