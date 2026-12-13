@@ -101,7 +101,7 @@ else {
 const type = o.png || o.frames ? 'image/png' : 'image/jpeg';
 const tStart = Date.now();
 for (let i = 0; i < total; i++) {
-  const url = await page.evaluate(([dt, type]) => window.__shot.frame(dt, type, 0.95), [i === 0 ? 0.0001 : 1 / R.fps, type]); // frame 0 is at `from`
+  const url = await page.evaluate(([t, type]) => window.__shot.frameAt(t, type, 0.95), [from + i / R.fps, type]);
   const buf = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
   if (ff) { if (ff.exitCode !== null) throw new Error('ffmpeg stopped early (exit ' + ff.exitCode + ')'); if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r)); }
   else fs.writeFileSync(path.join(out, String(i).padStart(4, '0') + '.png'), buf);

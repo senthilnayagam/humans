@@ -11,7 +11,12 @@ import { resolve } from '../body/params.js';
 import { buildSkeleton } from '../body/skeleton.js';
 
 export async function loadGLB(arrayBuffer, { height = null, flip = false } = {}) {
-  const gltf = await new GLTFLoader().parseAsync(arrayBuffer, '');
+  const loader = new GLTFLoader();
+  // our own Web-size exports (and many web GLBs) use EXT_meshopt_compression; Draco/KTX2 files
+  // would need those decoders too
+  const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
+  await MeshoptDecoder.ready; loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.parseAsync(arrayBuffer, '');
   const root = gltf.scene;
   const skinned = [];
   root.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });

@@ -5,8 +5,10 @@
 //   apply(cfg) rebuilds all of it (also what `node tools/render.mjs shot.json` does headlessly)
 //   cameraAt(t) the camera track: marks at times, with ease / linear / cut moves, optionally riding
 //                along with a character or the crowd
-//   frame(dt)  advance the world deterministically and return the rendered frame (for the CLI)
+//   frameAt(t) advance the world on a fixed 1/60 s clock to time t and return the rendered frame (CLI)
 import * as THREE from 'three';
+import { CROWDS } from './crowd.js';
+const CROWD_KINDS = Object.keys(CROWDS);
 
 export const SHOT_VERSION = 1;
 export const CAMERA_PATHS = { flythrough: 'Flythrough: skim in low, pass over, fly on', 'fly-by': 'Fly-by: sweep past, turning to keep it in view', orbit: 'Orbit: a full circle around', 'half orbit': 'Half orbit: 180° around', 'spiral down': 'Spiral down: from bird\'s-eye to eye level', 'dolly in': 'Dolly in: push towards the subject', 'dolly out': 'Dolly out: pull back to reveal', 'crane up': 'Crane up: rise high, keep it framed', tracking: 'Tracking: side-on, moving with it', pan: 'Pan: stay put, sweep across' };
@@ -51,14 +53,19 @@ export class Shot {
       stage: { layout: settings.layout, anim: settings.anim, quality: settings.quality },
       characters, crowd,
       scene: factory.player.scene || null,
-      camera: { fov: camera.fov, marks: this.marks.map((m) => ({ ...m })) },
+      camera: { fov: camera.fov, view: { pos: r3(camera.position), target: r3(this.app.controls.target), fov: +camera.fov.toFixed(1) }, marks: this.marks.map((m) => ({ ...m })) },
       events: this.events.map((e) => ({ ...e })),
     };
   }
 
   // ---------------------------------------------------------------- apply (rebuild)
   async apply(cfg, { onStatus } = {}) {
-    if (!cfg || cfg.version > SHOT_VERSION) throw new Error('not a shot file (or a newer version)');
+    // check it really is a shot before clearing anything
+    const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+    if (!isObj(cfg) || !Number.isInteger(cfg.version) || cfg.version < 1) throw new Error('not a shot file (no "version"): nothing was changed');
+    if (cfg.version > SHOT_VERSION) throw new Error(`shot file version ${cfg.version} is newer than this app (${SHOT_VERSION}): nothing was changed`);
+    if (!isObj(cfg.render) || !isObj(cfg.camera) || !Array.isArray(cfg.camera.marks ?? []) || !Array.isArray(cfg.characters ?? [])) throw new Error('not a shot file (needs render, camera and characters): nothing was changed');
+    if (cfg.crowd && !CROWD_KINDS.includes(cfg.crowd.kind)) throw new Error(`unknown crowd kind "${cfg.crowd.kind}": nothing was changed`);
     const { settings, factory } = this.app;
     const say = (s) => { (onStatus || this.app.setStatus)?.(s); };
     this.stop();
@@ -92,10 +99,12 @@ export class Shot {
       say('shot: building the crowd…');
       await factory.crowd.create(cfg.crowd.kind, { count: cfg.crowd.count, mix: cfg.crowd.mix, seed: cfg.crowd.seed, uniform: cfg.crowd.uniform || undefined });
     }
-    if (cfg.scene) factory.player.load(cfg.scene);
+    if (cfg.scene) factory.player.load(renumberScene(cfg.scene, renum));
+    else factory.player.scene = null; // a shot without a timeline must not keep playing the last one
     this.marks = (cfg.camera?.marks || []).map((m) => ({ move: 'ease', ...m, name: String(m.name ?? ''), follow: typeof m.follow === 'number' ? (renum.has(m.follow) ? renum.get(m.follow) : null) : m.follow === 'crowd' ? 'crowd' : null }));
     this.events = (cfg.events || []).map((e) => ({ ...e }));
-    this.t = 0; this.fired = new Set();
+    this.view = cfg.camera?.view && Array.isArray(cfg.camera.view.pos) ? cfg.camera.view : null;
+    this.t = 0; this.fired = new Set(); this.simT = 0;
     this._cameraNow(0);
     say(`shot "${this.name}" ready: ${list.length} characters${cfg.crowd ? `, crowd of ${cfg.crowd.count}` : ''}, ${this.marks.length} camera marks, ${this.render.duration}s`);
   }
@@ -123,7 +132,8 @@ export class Shot {
   updateMark(i) { const m = this.marks[i]; if (!m) return; const n = this.addMark(m.t, { follow: m.follow, move: m.move, name: m.name }); return n; }
   _world(m) { const a = this._anchor(m.follow); return { pos: new THREE.Vector3(...m.pos).add(a), target: new THREE.Vector3(...m.target).add(a), fov: m.fov }; }
   cameraAt(t) {
-    const ms = this.marks; if (!ms.length) return null;
+    const ms = this.marks;
+    if (!ms.length) return this.view ? { pos: new THREE.Vector3(...this.view.pos), target: new THREE.Vector3(...this.view.target), fov: this.view.fov || 40 } : null;
     if (t <= ms[0].t || ms.length === 1) return this._world(ms[0]);
     let i = 0; while (i < ms.length - 1 && ms[i + 1].t <= t) i++;
     if (i === ms.length - 1) return this._world(ms[i]);
@@ -132,7 +142,10 @@ export class Shot {
     const u = (t - a.t) / Math.max(1e-6, b.t - a.t);
     const wa = this._world(a), wb = this._world(b);
     if (b.move === 'linear') { // Catmull-Rom through the neighbouring marks: keeps moving through marks
-      const w0 = this._world(ms[Math.max(0, i - 1)]), w3 = this._world(ms[Math.min(ms.length - 1, i + 2)]);
+      // neighbours shape the curve only when the camera actually travels through them: a mark
+      // reached by a cut (or the shot's ends) is a hard stop, so use the segment's own end instead
+      const w0 = i > 0 && a.move !== 'cut' ? this._world(ms[i - 1]) : wa;
+      const w3 = i + 2 < ms.length && ms[i + 2].move !== 'cut' ? this._world(ms[i + 2]) : wb;
       const cr = (p0, p1, p2, p3) => new THREE.Vector3().addScaledVector(p0, -0.5 * u ** 3 + u * u - 0.5 * u).addScaledVector(p1, 1.5 * u ** 3 - 2.5 * u * u + 1).addScaledVector(p2, -1.5 * u ** 3 + 2 * u * u + 0.5 * u).addScaledVector(p3, 0.5 * u ** 3 - 0.5 * u * u);
       return { pos: cr(w0.pos, wa.pos, wb.pos, w3.pos), target: cr(w0.target, wa.target, wb.target, w3.target), fov: wa.fov + (wb.fov - wa.fov) * u };
     }
@@ -229,7 +242,7 @@ export class Shot {
   // ---------------------------------------------------------------- playback
   start() { // t = 0: scene timeline and crowd actions from the top
     const { factory } = this.app;
-    this.t = 0; this.fired = new Set(); this.playing = true;
+    this.t = 0; this.simT = 0; this.fired = new Set(); this.playing = true;
     if (factory.player.scene) factory.player.play();
     this._cameraNow(0);
   }
@@ -251,18 +264,38 @@ export class Shot {
     if (this.t >= this.render.duration) this.playing = false;
   }
   // CLI: advance exactly one output frame and hand back the picture
-  async frame(dt, type = 'image/jpeg', q = 0.95) {
-    const n = Math.max(1, Math.round(dt * 60)), h = dt / n;
-    for (let k = 0; k < n; k++) { await this.app.advance(h); this.t += h; this._fire(); }
-    this._cameraNow(this.t);
+  // The world always advances in whole 1/60 s steps on its own clock (simT); a frame at time t
+  // shows the world at the last whole step at or before t, with the camera and actions at t. So a
+  // frame looks the same whether the render started at 0 or at --from, at any frame rate.
+  async _simTo(t) {
+    const h = 1 / 60;
+    while ((this.simT + h) <= t + 1e-9) { await this.app.advance(h); this.simT += h; }
+  }
+  async frameAt(t, type = 'image/jpeg', q = 0.95) {
+    await this._simTo(t);
+    this.t = t; this._fire(); this._cameraNow(t);
     this.app.render();
     return this.app.canvas.toDataURL(type, q);
   }
-  async seek(to) { while (this.t < to - 1e-6) { const h = Math.min(1 / 60, to - this.t); await this.app.advance(h); this.t += h; this._fire(); } this._cameraNow(this.t); }
+  async frame(dt, type, q) { return this.frameAt(this.t + dt, type, q); } // older callers
+  async seek(to) { await this._simTo(to); this.t = to; this._fire(); this._cameraNow(to); }
   async preroll(sec) { if (sec > 0) await this.app.advance(sec); }
 }
 
 export function download(name, text, type = 'application/json') {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// actor references in a scene timeline (who, look, camera 'actor:N') follow the rebuilt character list
+function renumberScene(scene, renum) {
+  if (!renum || [...renum].every(([a, b]) => a === b)) return scene;
+  const map = (i) => (renum.has(i) ? renum.get(i) : null);
+  const sc = JSON.parse(JSON.stringify(scene));
+  sc.actors = (sc.actors || []).filter((a) => typeof a.who !== 'number' || map(a.who) !== null).map((a) => ({
+    ...a, who: typeof a.who === 'number' ? map(a.who) : a.who,
+    events: (a.events || []).map((e) => (typeof e.look === 'number' ? { ...e, look: map(e.look) ?? undefined } : e)),
+  }));
+  sc.camera = (sc.camera || []).map((c) => (typeof c.to === 'string' && c.to.startsWith('actor:') ? (map(+c.to.slice(6)) === null ? { ...c, to: [0, 1, 0] } : { ...c, to: 'actor:' + map(+c.to.slice(6)) }) : c));
+  return sc;
 }

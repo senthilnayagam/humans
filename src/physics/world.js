@@ -1,6 +1,8 @@
 // cannon-es world: ground, obstacles, throwable balls, character proxies.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+// fixed-seed noise so every load draws the same texture
+let _rs = 777; const _rnd = () => ((_rs = (_rs * 1664525 + 1013904223) >>> 0) / 4294967296);
 
 export const G = { GROUND: 1, WORLD: 2, BALL: 4, RAG: 8, PROXY: 16 };
 
@@ -32,7 +34,7 @@ export class PhysicsWorld {
     this.world.addBody(body);
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; g.fillRect(Math.random() * 128, Math.random() * 128, 6, 2); }
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(0,0,0,${_rnd() * 0.08})`; g.fillRect(_rnd() * 128, _rnd() * 128, 6, 2); }
     g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 4; g.strokeRect(2, 2, 124, 124);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));

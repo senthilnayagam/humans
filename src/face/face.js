@@ -152,10 +152,12 @@ export class FaceRig {
     this.headRot = null;                              // captured head rotation (quaternion)
     this.index = new Map(ARKIT.map((n, i) => [n, i]));
     this.expression = 'neutral'; this.amount = 1;
-    this.blinkT = 2 + Math.random() * 3; this.blink = 0; this.autoBlink = true;
+    this.seed(1); this.blinkT = 2 + this.rand() * 3; this.blink = 0; this.autoBlink = true;
     this.talk = 0; this.talkT = 0;
     this.meshes = [];
   }
+  // blink timing comes from a per-character seed so renders repeat exactly
+  seed(n) { let a = (n * 2654435761) >>> 0 || 1; this.rand = () => { a ^= a << 13; a >>>= 0; a ^= a >>> 17; a ^= a << 5; a >>>= 0; return a / 4294967296; }; this.blinkT = 2 + this.rand() * 3; }
   set(name, v) { const i = this.index.get(name); if (i !== undefined) this.base[i] = v; }
   get(name) { const i = this.index.get(name); return i === undefined ? 0 : this.w[i]; }
   setExpression(name, amount = 1) {
@@ -174,7 +176,7 @@ export class FaceRig {
       // blinks every 2-6 s
       if (this.autoBlink) {
         this.blinkT -= dt;
-        if (this.blinkT < 0) { this.blink = 0.16; this.blinkT = 2 + Math.random() * 4; }
+        if (this.blinkT < 0) { this.blink = 0.16; this.blinkT = 2 + this.rand() * 4; }
         if (this.blink > 0) {
           this.blink -= dt;
           const b = Math.sin(Math.max(0, this.blink) / 0.16 * Math.PI);

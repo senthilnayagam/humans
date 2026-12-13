@@ -419,7 +419,7 @@ export class Crowd {
       return;
     }
     ch.setAct(act, { phase, fade: 3 });
-    if (ch.mocap) { ch.mocap.dance = ch.mocap.clips[act]; ch.mocap.danceW = 1; ch.mocap.danceT = (phase ?? Math.random()) * ch.mocap.dance.duration; } // start seated
+    if (ch.mocap) { ch.mocap.dance = ch.mocap.clips[act]; ch.mocap.danceW = 1; ch.mocap.danceT = (phase ?? ((ch._seed * 0.618) % 1)) * ch.mocap.dance.duration; } // start seated
     ch.group.position.y = ch.crowd.seat.y;
   }
   _seatHeight(m) { // follow the seated clip's weight: seated height <-> standing height (and forward step)

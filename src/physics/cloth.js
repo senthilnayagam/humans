@@ -92,7 +92,7 @@ export class Cloth {
     if (render === 'tube') this._makeTube(radiusFn, color, kind);
     else this._makeSheet(color, kind, uvScale);
     this.mesh.name = name;
-    this.windT = Math.random() * 100;
+    this.windT = (Cloth._n = (Cloth._n || 0) + 1) * 13.7; // deterministic per cloth
   }
 
   _initWorld() {

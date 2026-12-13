@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+// fixed-seed noise so every load (and every render) draws the same texture
+let _rs = 12345; const _rnd = () => ((_rs = (_rs * 1664525 + 1013904223) >>> 0) / 4294967296);
+
 export function createScene(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
@@ -43,7 +46,7 @@ export function createScene(container) {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
   g.fillStyle = '#a7a196'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? 0 : 255},${Math.random() < 0.5 ? 0 : 255},0,0.02)`; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${_rnd() < 0.5 ? 0 : 255},${_rnd() < 0.5 ? 0 : 255},0,0.02)`; g.fillRect(_rnd() * 512, _rnd() * 512, 2, 2); }
   g.strokeStyle = 'rgba(60,50,40,0.25)'; g.lineWidth = 3;
   for (let i = 0; i <= 512; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
   const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(30, 30);

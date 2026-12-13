@@ -34,7 +34,8 @@ export class Character {
     this.heading = 0; this.path = { type: 'still' };
     this.ragdoll = null; this.ragdollBlend = 0;
     this.garments = []; this.cloths = [];
-    this.pathT = Math.random() * Math.PI * 2;
+    this.pathT = ((seed * 0.6180339887) % 1) * Math.PI * 2; // seeded: renders repeat exactly
+    this.body.face?.seed?.(seed);
     this.update(0);
   }
 

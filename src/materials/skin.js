@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { SKIN_RAMP, clamp } from '../body/params.js';
 
+// fixed-seed noise so every load (and every render) draws the same texture
+let _rs = 12345; const _rnd = () => ((_rs = (_rs * 1664525 + 1013904223) >>> 0) / 4294967296);
+
 export const NOISE_GLSL = /* glsl */`
 vec3 hash33(vec3 p){ p = fract(p*vec3(.1031,.1030,.0973)); p += dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx)*2.-1.; }
 float vnoise(vec3 p){
@@ -122,12 +125,12 @@ export function makeEyeMaterial(irisHex = '#3b2416') {
   grad.addColorStop(1, '#' + iris.clone().multiplyScalar(0.4).getHexString());
   g.fillStyle = grad; g.beginPath(); g.ellipse(cx, cy, 30, 60, 0, 0, Math.PI * 2); g.fill();
   for (let i = 0; i < 70; i++) { // iris fibres
-    const a = Math.random() * Math.PI * 2;
-    g.strokeStyle = `rgba(255,220,180,${0.05 + Math.random() * 0.08})`;
+    const a = _rnd() * Math.PI * 2;
+    g.strokeStyle = `rgba(255,220,180,${0.05 + _rnd() * 0.08})`;
     g.beginPath(); g.moveTo(cx + Math.cos(a) * 9, cy + Math.sin(a) * 18); g.lineTo(cx + Math.cos(a) * 28, cy + Math.sin(a) * 56); g.stroke();
   }
   g.strokeStyle = 'rgba(180,60,50,0.15)';
-  for (let i = 0; i < 25; i++) { g.beginPath(); const y = Math.random() * 256; g.moveTo(0, y); g.bezierCurveTo(30, y + 10, 50, y - 5, 80, y + Math.random() * 10); g.stroke(); }
+  for (let i = 0; i < 25; i++) { g.beginPath(); const y = _rnd() * 256; g.moveTo(0, y); g.bezierCurveTo(30, y + 10, 50, y - 5, 80, y + _rnd() * 10); g.stroke(); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.03 });
 }
