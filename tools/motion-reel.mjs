@@ -75,7 +75,9 @@ function cast(n, adultsOnly) {
   const ages = [Math.round(range(20, 58)), Math.round(range(18, 55))];
   while (ages.length < n) { const x = r(); ages.push(adultsOnly ? Math.round(x < 0.5 ? range(60, 78) : range(16, 45)) : x < 0.35 ? Math.round(range(6, 12)) : x < 0.5 ? Math.round(range(13, 17)) : x < 0.8 ? Math.round(range(60, 78)) : Math.round(range(20, 45))); }
   const sexes = [1, 0, ...ages.slice(2).map(() => (r() < 0.5 ? 1 : 0))];
-  return ages.map((a, i) => person(a, sexes[i])).sort(() => r() - 0.5);
+  const out = ages.map((a, i) => person(a, sexes[i]));
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } // same order on every engine
+  return out;
 }
 
 // ------------------------------------------------------------------ faces per motion
