@@ -1,0 +1,379 @@
+{
+ "version": 1,
+ "name": "welcome",
+ "render": {
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "duration": 8,
+  "preroll": 1.5,
+  "quality": "fine",
+  "format": "mp4"
+ },
+ "stage": {
+  "layout": "scene",
+  "anim": "mocap",
+  "quality": "fine"
+ },
+ "characters": [
+  {
+   "body": "realistic",
+   "preset": "female",
+   "user": {
+    "age": 29,
+    "sex": 0,
+    "height": 1.61,
+    "fat": 0.38,
+    "muscle": 0.3,
+    "breast": 0.5,
+    "hips": 0.6,
+    "shoulders": 0.45,
+    "belly": 0.2,
+    "race": {
+     "caucasian": 0.45,
+     "african": 0.42,
+     "asian": 0.13
+    },
+    "look": "south indian",
+    "name": "Priya",
+    "preset": "female",
+    "eyes": "brown",
+    "seed": 71606,
+    "skin": 0.62,
+    "hair": "ponytail",
+    "hairColor": "#120c09"
+   },
+   "outfit": {
+    "top": "none",
+    "bottom": "none",
+    "shoes": "barefoot",
+    "stripe": false,
+    "wear": [
+     "toigo_halter_dress_knee_length",
+     "toigo_ballet_flats"
+    ],
+    "tints": {}
+   },
+   "position": [
+    -2.35,
+    0.2
+   ],
+   "heading": 38,
+   "expression": "laugh",
+   "talk": 0,
+   "gesture": null,
+   "act": "laugh",
+   "walkStyle": null,
+   "state": "idle",
+   "path": {
+    "type": "still"
+   },
+   "actPhase": 0.2
+  },
+  {
+   "body": "realistic",
+   "preset": "male",
+   "user": {
+    "age": 33,
+    "sex": 1,
+    "height": 1.78,
+    "fat": 0.3,
+    "muscle": 0.6,
+    "breast": 0.0,
+    "hips": 0.5,
+    "shoulders": 0.55,
+    "belly": 0.3,
+    "race": {
+     "caucasian": 0.68,
+     "african": 0.17,
+     "asian": 0.15
+    },
+    "look": "north indian",
+    "name": "Arjun",
+    "preset": "male",
+    "eyes": "brown",
+    "seed": 12971,
+    "skin": 0.42,
+    "hair": "side",
+    "hairColor": "#16100c"
+   },
+   "outfit": {
+    "top": "none",
+    "bottom": "none",
+    "shoes": "barefoot",
+    "stripe": false,
+    "wear": [
+     "male_casualsuit04",
+     "shoes03"
+    ],
+    "tints": {}
+   },
+   "position": [
+    -1.35,
+    0.65
+   ],
+   "heading": -58,
+   "expression": "smile",
+   "talk": 0.9,
+   "gesture": null,
+   "act": "talk",
+   "walkStyle": null,
+   "state": "idle",
+   "path": {
+    "type": "still"
+   },
+   "actPhase": 0.5
+  },
+  {
+   "body": "realistic",
+   "preset": "girl",
+   "user": {
+    "age": 8,
+    "sex": 0,
+    "height": 1.27,
+    "fat": 0.35,
+    "muscle": 0.2,
+    "breast": 0,
+    "hips": 0.5,
+    "shoulders": 0.5,
+    "belly": 0.35,
+    "race": {
+     "caucasian": 0.5,
+     "african": 0.3,
+     "asian": 0.2
+    },
+    "look": "bengali",
+    "name": "Meera",
+    "preset": "girl",
+    "eyes": "brown",
+    "seed": 48998,
+    "skin": 0.5,
+    "hair": "braid",
+    "hairColor": "#140e0a"
+   },
+   "outfit": {
+    "top": "none",
+    "bottom": "none",
+    "shoes": "barefoot",
+    "stripe": false,
+    "wear": [
+     "toigo_dress_with_tiered_skirt",
+     "toigo_mj_cloth_shoes"
+    ],
+    "tints": {
+     "dress": "#e3b23c"
+    }
+   },
+   "position": [
+    0.05,
+    1.15
+   ],
+   "heading": 0,
+   "expression": "laugh",
+   "talk": 0,
+   "gesture": null,
+   "act": "dance_twist",
+   "walkStyle": null,
+   "state": "idle",
+   "path": {
+    "type": "still"
+   },
+   "actPhase": 0.1
+  },
+  {
+   "body": "realistic",
+   "preset": "male",
+   "user": {
+    "age": 69,
+    "sex": 1,
+    "height": 1.68,
+    "fat": 0.45,
+    "muscle": 0.3,
+    "breast": 0.0,
+    "hips": 0.5,
+    "shoulders": 0.55,
+    "belly": 0.6,
+    "race": {
+     "caucasian": 0.45,
+     "african": 0.42,
+     "asian": 0.13
+    },
+    "look": "south indian",
+    "name": "Thatha",
+    "preset": "male",
+    "eyes": "brown",
+    "seed": 56213,
+    "skin": 0.7,
+    "hair": "short",
+    "hairColor": "#cfcac3"
+   },
+   "outfit": {
+    "top": "none",
+    "bottom": "none",
+    "shoes": "barefoot",
+    "stripe": false,
+    "wear": [
+     "namuhekam_male_polo_shirt",
+     "toigo_wool_pants",
+     "shoes03",
+     "kwnet_at_optical_glasses",
+     "wdg_scruffy_beard"
+    ],
+    "tints": {
+     "top": "#c9d8e8"
+    }
+   },
+   "position": [
+    1.6,
+    0.1
+   ],
+   "heading": -30,
+   "expression": "laugh",
+   "talk": 0,
+   "gesture": null,
+   "act": "sit_clap",
+   "walkStyle": null,
+   "state": "idle",
+   "path": {
+    "type": "still"
+   },
+   "actPhase": 0.3,
+   "seat": true
+  },
+  {
+   "body": "realistic",
+   "preset": "boy",
+   "user": {
+    "age": 15,
+    "sex": 1,
+    "height": 1.66,
+    "fat": 0.25,
+    "muscle": 0.45,
+    "breast": 0,
+    "hips": 0.5,
+    "shoulders": 0.5,
+    "belly": 0.35,
+    "race": {
+     "caucasian": 0.15,
+     "african": 0.05,
+     "asian": 0.8
+    },
+    "look": "northeast indian",
+    "name": "Kabir",
+    "preset": "boy",
+    "eyes": "brown",
+    "seed": 10169,
+    "skin": 0.3,
+    "hair": "crop",
+    "hairColor": "#0e0b09"
+   },
+   "outfit": {
+    "top": "none",
+    "bottom": "none",
+    "shoes": "barefoot",
+    "stripe": false,
+    "wear": [
+     "male_casualsuit06",
+     "shoes04"
+    ],
+    "tints": {}
+   },
+   "position": [
+    2.75,
+    1.0
+   ],
+   "heading": -12,
+   "expression": "smile",
+   "talk": 0,
+   "gesture": "wave",
+   "act": null,
+   "walkStyle": null,
+   "state": "idle",
+   "path": {
+    "type": "still"
+   }
+  },
+  {
+   "body": "realistic",
+   "preset": "female",
+   "user": {
+    "age": 46,
+    "sex": 0,
+    "height": 1.58,
+    "fat": 0.5,
+    "muscle": 0.25,
+    "breast": 0.5,
+    "hips": 0.6,
+    "shoulders": 0.45,
+    "belly": 0.45,
+    "race": {
+     "caucasian": 0.55,
+     "african": 0.3,
+     "asian": 0.15
+    },
+    "look": "indian",
+    "name": "Anita",
+    "preset": "female",
+    "eyes": "brown",
+    "seed": 83366,
+    "skin": 0.5,
+    "hair": "bob",
+    "hairColor": "#2e1d12"
+   },
+   "outfit": {
+    "top": "none",
+    "bottom": "none",
+    "shoes": "barefoot",
+    "stripe": false,
+    "wear": [
+     "toigo_female_suit",
+     "toigo_ankle_boots_female"
+    ],
+    "tints": {}
+   },
+   "position": [
+    1.2,
+    -2.2
+   ],
+   "heading": -90,
+   "expression": "smile",
+   "talk": 0.7,
+   "gesture": null,
+   "act": null,
+   "walkStyle": "walk_texting",
+   "state": "walk",
+   "path": {
+    "type": "circle",
+    "center": {
+     "v3": [
+      0,
+      0,
+      -2.2
+     ]
+    },
+    "radius": 2.6,
+    "dir": -1
+   }
+  }
+ ],
+ "crowd": null,
+ "scene": null,
+ "camera": {
+  "fov": 34,
+  "view": {
+   "pos": [
+    0.35,
+    1.7,
+    6.0
+   ],
+   "target": [
+    0.2,
+    0.95,
+    0.2
+   ],
+   "fov": 36
+  },
+  "marks": []
+ },
+ "events": []
+}

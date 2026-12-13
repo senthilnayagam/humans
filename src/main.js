@@ -368,14 +368,25 @@ pw.onStep.push((h) => { for (const ch of chars) ch.stepPhysics(h, pw.clothWorld)
 (async () => {
   if (q.get('cloth') !== 'pbd') drapeWorld = await DrapeWorld.create(pw);
   if (drapeWorld) drapeWorld.wind.set(settings.wind, 0, settings.wind * 0.35);
-  const names = (q.get('who') || 'male,female,boy,girl').split(',');
-  const built = await Promise.all(names.map((n, i) => spawn(n, {}, null, i)));
-  chars.push(...built);
-  relayout();
+  // first view: a small cast in MakeHuman clothes, each doing something different
+  // (public/scenes/welcome.json, a shot file); ?who=male,female,... gives the plain preset line-up
+  let welcome = null;
+  if (!q.get('who')) {
+    await null; // `shot` is created below, after this function starts
+    try { welcome = await (await fetch(import.meta.env.BASE_URL + 'scenes/welcome.json')).json(); await shot.apply(welcome, { onStatus: setStatus }); }
+    catch (e) { console.warn('welcome scene:', e.message); welcome = null; }
+  }
+  if (!welcome) {
+    const names = (q.get('who') || 'male,female,boy,girl').split(',');
+    const built = await Promise.all(names.map((n, i) => spawn(n, {}, null, i)));
+    chars.push(...built);
+    relayout();
+  }
   // let cloth settle before showing
   for (let i = 0; i < 90; i++) { for (const ch of chars) ch.update(1 / 60); pw.step(1 / 60); }
   select(chars[0]);
-  camera.position.set(0, 2.4, 8.5); controls.target.set(0, 0.9, 0);
+  if (welcome) { const v = welcome.camera.view; camera.position.set(...v.pos); controls.target.set(...v.target); camera.fov = v.fov; camera.updateProjectionMatrix(); }
+  else { camera.position.set(0, 2.4, 8.5); controls.target.set(0, 0.9, 0); }
   if (q.get('cam') === 'close') { camera.position.set(1.6, 1.5, 3.4); controls.target.set(0, 1.0, 0); }
   // solver cloth starts from the pose after the settle loop (attached earlier, its pins and the
   // body colliders would jump the whole distance walked in its first step)

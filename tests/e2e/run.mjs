@@ -29,8 +29,9 @@ for (const f of fs.readdirSync(here).filter((f) => f.endsWith('.e2e.mjs')).sort(
 const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
-const open = async () => {
-  await page.goto(url.replace(/\/?$/, '/') + '?freeze&norender&cloth=pbd');
+// tests start from the plain four-preset line-up (?who=…); a test can ask for other URL flags
+const open = async (extra = '&who=male,female,boy,girl') => {
+  await page.goto(url.replace(/\/?$/, '/') + '?freeze&norender&cloth=pbd' + extra);
   await page.waitForFunction(() => window.__ready === true && window.__shot, null, { timeout: 300000 });
 };
 let pass = 0, fail = 0;
@@ -39,7 +40,7 @@ for (const t of tests) {
   const t0 = Date.now();
   try {
     pageErrors.length = 0;
-    await open();
+    await open(t.query);
     await t.run(page, { url });
     if (pageErrors.length) throw new Error('page errors: ' + pageErrors.join(' | '));
     pass++; console.log(`ok   ${t.name}  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);

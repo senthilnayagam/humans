@@ -16,7 +16,7 @@ through the same rig, animation, clothes and physics stack.
 npm install
 npm run dev        # http://localhost:5173
 ```
-three r181 · cannon-es · lil-gui · Vite. You can add `?who=male,girl`, `?layout=lineup`, `?body=sdf`, `?anim=procedural` or `?q=fine|normal|fast` to the URL.
+three r181 · cannon-es · lil-gui · Vite. The demo opens on a small cast in MakeHuman clothes, each doing something different (`public/scenes/welcome.json`, a shot file you can edit or replace). You can add `?who=male,girl` (plain preset line-up), `?layout=lineup`, `?body=sdf`, `?anim=procedural` or `?q=fine|normal|fast` to the URL.
 
 ## Controls
 - **Click**: throw a ball. A hard hit sends a character into ragdoll, and it gets up after about 4 s.
