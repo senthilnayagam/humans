@@ -8,7 +8,8 @@
 // Options
 //   --png            lossless frames into the encoder (slower, bigger) instead of JPEG q95
 //   --frames         write numbered image files instead of a video (no ffmpeg needed)
-//   --from S --to S  render only part of the shot (the world still simulates from 0)
+//   --from S --to S  render only part of the shot (the world still simulates from 0; snapped to
+//                    whole frames, so the frames match the full render's exactly)
 //   --fps N  --size WxH  --duration S   override the shot's render settings
 //   --headed         show the browser while rendering
 //   --software       software GL (SwiftShader) for machines without a usable GPU (slow)
@@ -43,8 +44,11 @@ if (o.size) [R.width, R.height] = o.size.split(/[x×]/).map(Number);
 cfg.render = R;
 const name = (cfg.name || path.basename(shotFile, '.json')).replace(/[^\w.-]+/g, '_');
 const out = outArg || path.join(root, 'renders', o.frames ? name : name + '.mp4');
-const from = o.from ? +o.from : 0, to = Math.min(R.duration, o.to ? +o.to : R.duration);
-const total = Math.max(1, Math.round((to - from) * R.fps));
+// --from / --to snap to whole output frames, so a partial render's frame i is exactly frame
+// (first + i) of the full render (distributed rendering: split a shot at any times and join)
+const first = Math.round((o.from ? +o.from : 0) * R.fps), last = Math.round(Math.min(R.duration, o.to ? +o.to : R.duration) * R.fps);
+const from = first / R.fps, to = last / R.fps;
+const total = Math.max(1, last - first);
 
 const hasFfmpeg = () => new Promise((res) => { const p = spawn('ffmpeg', ['-version'], { stdio: 'ignore' }); p.on('error', () => res(false)); p.on('exit', (c) => res(c === 0)); });
 if (!o.frames && !(await hasFfmpeg())) { console.error('ffmpeg not found on PATH: install it (brew install ffmpeg) or use --frames'); process.exit(1); }
@@ -77,7 +81,7 @@ const page = await browser.newPage({ viewport: { width: R.width, height: R.heigh
 page.on('pageerror', (e) => console.error('page error:', e.message));
 page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' && !/favicon|404/.test(t)) console.error('page:', t); else if (/^(shot|crowd):/.test(t)) console.log('  ' + t); });
 const t0 = Date.now();
-console.log(`shot "${name}": ${R.width}×${R.height} @ ${R.fps} fps, ${from}s → ${to}s (${total} frames)`);
+console.log(`shot "${name}": ${R.width}×${R.height} @ ${R.fps} fps, ${from}s → ${to}s (frames ${first}–${first + total - 1} of the full render)`);
 console.log(`loading ${pageUrl}`);
 await page.goto(pageUrl);
 await page.waitForFunction(() => window.__ready === true && window.__shot, null, { timeout: 300000 });
@@ -101,7 +105,7 @@ else {
 const type = o.png || o.frames ? 'image/png' : 'image/jpeg';
 const tStart = Date.now();
 for (let i = 0; i < total; i++) {
-  const url = await page.evaluate(([t, type]) => window.__shot.frameAt(t, type, 0.95), [from + i / R.fps, type]);
+  const url = await page.evaluate(([t, type]) => window.__shot.frameAt(t, type, 0.95), [(first + i) / R.fps, type]);
   const buf = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
   if (ff) { if (ff.exitCode !== null) throw new Error('ffmpeg stopped early (exit ' + ff.exitCode + ')'); if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r)); }
   else fs.writeFileSync(path.join(out, String(i).padStart(4, '0') + '.png'), buf);

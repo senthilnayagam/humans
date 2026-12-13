@@ -5,10 +5,11 @@
 //   apply(cfg) rebuilds all of it (also what `node tools/render.mjs shot.json` does headlessly)
 //   cameraAt(t) the camera track: marks at times, with ease / linear / cut moves, optionally riding
 //                along with a character or the crowd
-//   frameAt(t) advance the world on a fixed 1/60 s clock to time t and return the rendered frame (CLI)
+//   frameAt(t) advance the world on a fixed 1/60 s clock to time t (timed actions fire on that
+//              clock) and return the rendered frame (CLI)
 import * as THREE from 'three';
 import { CROWDS } from './crowd.js';
-import { SHOT_VERSION, validateShot, renumberScene, dispatchCrowdAction } from './shotLogic.js';
+import { SHOT_VERSION, SIM_HZ, validateShot, renumberScene, dispatchCrowdAction, makeClock, simulateTo } from './shotLogic.js';
 export { SHOT_VERSION };
 const CROWD_KINDS = Object.keys(CROWDS);
 
@@ -120,7 +121,7 @@ export class Shot {
     this.marks = (cfg.camera?.marks || []).map((m) => ({ move: 'ease', ...m, name: String(m.name ?? ''), follow: typeof m.follow === 'number' ? (renum.has(m.follow) ? renum.get(m.follow) : null) : m.follow === 'crowd' ? 'crowd' : null }));
     this.events = (cfg.events || []).map((e) => ({ ...e }));
     this.view = cfg.camera?.view && Array.isArray(cfg.camera.view.pos) ? cfg.camera.view : null;
-    this.t = 0; this.fired = new Set(); this.simT = 0;
+    this.t = 0; this.fired = new Set(); this.clock = makeClock(this.events); this.simT = 0;
     this._cameraNow(0);
     say(`shot "${this.name}" ready: ${list.length} characters${cfg.crowd ? `, crowd of ${cfg.crowd.count}` : ''}, ${this.marks.length} camera marks, ${this.render.duration}s`);
   }
@@ -258,7 +259,7 @@ export class Shot {
   // ---------------------------------------------------------------- playback
   start() { // t = 0: scene timeline and crowd actions from the top
     const { factory } = this.app;
-    this.t = 0; this.simT = 0; this.fired = new Set(); this.playing = true;
+    this.t = 0; this.simT = 0; this.fired = new Set(); this.clock = makeClock(this.events); this.playing = true;
     if (factory.player.scene) factory.player.play();
     this._cameraNow(0);
   }
@@ -277,22 +278,25 @@ export class Shot {
     this.t += dt; this._fire(); this._cameraNow(this.t);
     if (this.t >= this.render.duration) this.playing = false;
   }
-  // CLI: advance exactly one output frame and hand back the picture
-  // The world always advances in whole 1/60 s steps on its own clock (simT); a frame at time t
-  // shows the world at the last whole step at or before t, with the camera and actions at t. So a
-  // frame looks the same whether the render started at 0 or at --from, at any frame rate.
+  // CLI: frames on a fixed clock. The world advances only in whole 1/60 s steps (this.clock.k);
+  // timed crowd actions fire on the step boundary at or after their time, before that step is
+  // simulated (shotLogic.simulateTo). A frame at time t shows the world at the last whole step at
+  // or before t, with the camera at exactly t. So the same frame comes out whether the render
+  // started at 0 or at --from, at any frame rate.
   async _simTo(t) {
-    const h = 1 / 60;
-    while ((this.simT + h) <= t + 1e-9) { await this.app.advance(h); this.simT += h; }
+    if (!this.clock) this.clock = makeClock(this.events);
+    const crowd = this.app.factory.crowd;
+    await simulateTo(this.clock, t, { advance: (h) => this.app.advance(h), fire: (e) => dispatchCrowdAction(crowd, e.crowd) });
+    this.simT = this.clock.k / SIM_HZ;
   }
   async frameAt(t, type = 'image/jpeg', q = 0.95) {
     await this._simTo(t);
-    this.t = t; this._fire(); this._cameraNow(t);
+    this.t = t; this._cameraNow(t);
     this.app.render();
     return this.app.canvas.toDataURL(type, q);
   }
   async frame(dt, type, q) { return this.frameAt(this.t + dt, type, q); } // older callers
-  async seek(to) { await this._simTo(to); this.t = to; this._fire(); this._cameraNow(to); }
+  async seek(to) { await this._simTo(to); this.t = to; this._cameraNow(to); }
   async preroll(sec) { if (sec > 0) await this.app.advance(sec); }
 }
 

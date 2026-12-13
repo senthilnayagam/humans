@@ -1,6 +1,7 @@
 // Pure shot logic (no three.js, no DOM), shared by the app and the regression tests:
 //   validateShot(cfg)        every problem in a shot file, checked before anything is touched
 //   renumberScene(...)       actor references after skipped (imported GLB) characters are dropped
+//   simulateTo / fireDue     the fixed 60 Hz simulation clock and when timed events fire on it
 //   dispatchCrowdAction      the crowd action names used in shot files
 export const SHOT_VERSION = 1;
 export const SIM_HZ = 60;
@@ -127,6 +128,31 @@ export function renumberScene(scene, renum, total) {
     return n === null ? { ...c, to: [0, 1, 0] } : { ...c, to: 'actor:' + n };
   });
   return sc;
+}
+
+// ---------------------------------------------------------------- fixed-step clock + events
+// clock: { k: steps taken (time = k / SIM_HZ), events: [{ t, ... }] sorted by t, fired: Set<index> }
+// Before every step from boundary k, all events due at or before k / SIM_HZ fire, in time order.
+// So an event fires on the same step however the render is split (full, --from, any fps).
+export function makeClock(events = []) {
+  return { k: 0, fired: new Set(), events: events.map((e, i) => ({ e, i })).sort((a, b) => a.e.t - b.e.t || a.i - b.i).map((x) => x.e) };
+}
+export function fireDue(clock, fire) {
+  const now = clock.k;
+  clock.events.forEach((e, i) => {
+    if (clock.fired.has(i) || e.t * SIM_HZ > now + 1e-6) return;
+    clock.fired.add(i); fire(e, now);
+  });
+}
+// Advance to the last whole step at or before time t (never past it).
+export async function simulateTo(clock, t, { advance, fire }) {
+  const target = Math.floor(t * SIM_HZ + 1e-6);
+  fireDue(clock, fire);
+  while (clock.k < target) {
+    await advance(1 / SIM_HZ);
+    clock.k++;
+    fireDue(clock, fire);
+  }
 }
 
 export function dispatchCrowdAction(crowd, a) {
