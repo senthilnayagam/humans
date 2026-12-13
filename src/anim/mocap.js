@@ -40,13 +40,22 @@ export class MocapLayer {
     const female = P.female > 0.5 && P.age >= 12;
     const pick = (...names) => names.map((n) => clips[n]).find(Boolean) || null;
     this.idle = (seed % 2 ? pick('idle_happy', 'idle') : pick('idle', 'idle_happy'));
-    this.walk = female ? pick('walk_female', 'walk') : pick('walk', 'walk_female');
+    this.clips = clips;
+    this.walkDefault = female ? pick('walk_female', 'walk') : pick('walk', 'walk_female');
+    this.walk = this.walkDefault;
     this.jog = pick('jog');
     this.run = pick('run');
     this.wave = pick('wave');
     this.dances = Object.values(clips).filter((c) => c.kind === 'dance');
-    // gait clips walk -> jog -> run at their natural speeds (m/s at their own rate, scaled to this
-    // body); a clip not clearly faster than the one before it adds nothing to the blend and is dropped
+    this._gait();
+    this.phase = 0; this.time = seed * 1.7; this.danceT = 0; this.waveW = 0; this.danceW = 0;
+    this.acc = new Map(); this.out = new Map(); this.root = new THREE.Vector3();
+    this.dance = null;
+  }
+
+  // gait clips walk -> jog -> run at their natural speeds (m/s at their own rate, scaled to this
+  // body); a clip not clearly faster than the one before it adds nothing to the blend and is dropped
+  _gait() {
     const g = [this.walk, this.jog, this.run].filter(Boolean).map((c) => ({ c, v: c.speed * this.hipsY }));
     this.gait = []; this.vNat = new Map();
     for (const { c, v } of g) {
@@ -54,9 +63,13 @@ export class MocapLayer {
       if (last && v < this.vNat.get(last) * 1.25) continue;
       this.gait.push(c); this.vNat.set(c, v);
     }
-    this.phase = 0; this.time = seed * 1.7; this.danceT = 0; this.waveW = 0; this.danceW = 0;
-    this.acc = new Map(); this.out = new Map(); this.root = new THREE.Vector3();
-    this.dance = null;
+  }
+  // a walking style (walk_old, walk_sneak…) replaces the normal walk; null goes back to it
+  setWalkStyle(name) {
+    const c = name ? this.clips[name] : null;
+    this.walk = c && c.kind === 'walk' ? c : this.walkDefault;
+    this._gait();
+    return this.walk !== this.walkDefault;
   }
 
   // accumulate one clip's pose at normalized time u (0..1) with weight w

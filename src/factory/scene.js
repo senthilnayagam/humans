@@ -6,10 +6,12 @@
 //   actors: [{ who: 0 | 'name', start: [x, z], facing: degrees (0 = +z), events: [
 //     { t, walk_to: [x, z], speed: 'walk'|'jog'|'run', facing },   // walk there (avoids boxes), stop, turn
 //     { t, state: 'idle'|'dance' },  { t, wave: true|false },  { t, talk: true|false },
+//     { t, act: 'argue'|'phone'|…|null }  (motion clip, anim/motions.js),  { t, walkStyle: 'walk_old'|…|null },
 //     { t, pose: 'name' | {pose spec} | null, fade },             // keyframe pose (see anim/poses.js)
 //     { t, expression: 'smile', amount },  { t, look: [x, z] | actor index },   { t, turn: degrees } ] }],
 //   camera: [{ t, from: [x, y, z], to: [x, y, z] | 'actor:N', fov, ease: true }]
 // }
+import { MOTION_WORDS, WALK_WORDS, MOTION_LABEL, WALK_STYLES } from '../anim/motions.js';
 import * as THREE from 'three';
 import { POSES } from '../anim/poses.js';
 import { EXPRESSIONS } from '../face/arkit.js';
@@ -62,6 +64,8 @@ export class ScenePlayer {
       ch.setState(SPEED[e.speed] || 'walk');
     }
     if (e.state) { ch.path = { type: 'still' }; ch.setState(e.state); }
+    if (e.act !== undefined) ch.setAct(e.act || null, { fade: 3 });
+    if (e.walkStyle !== undefined) ch.setWalkStyle(e.walkStyle || null);
     if (e.wave !== undefined) ch.loco.gesture = e.wave ? 'wave' : null;
     if (e.turn !== undefined) ch.faceTo = THREE.MathUtils.degToRad(e.turn);
     if (e.pose !== undefined) ch.setPose(e.pose && (typeof e.pose === 'string' ? POSES[e.pose] || null : e.pose), e.fade ?? 0.4);
@@ -103,8 +107,11 @@ export function parseSceneOffline(text, nActors) {
     const m = l.match(/(?:character|actor|person)\s*(\d+)/);
     const a = get(m ? Math.min(nActors - 1, +m[1] - 1) : 0);
     const ev = (e, d) => { a.events.push({ t: a.t, ...e }); a.t += d; };
+    const style = WALK_WORDS.find(([re]) => re.test(l))?.[1];
     if (/run/.test(l)) ev({ walk_to: [a.start[0], 4], speed: 'run' }, 3);
-    else if (/walk|goes|comes|approach/.test(l)) ev({ walk_to: [a.start[0] * 0.3, 2], speed: 'walk' }, 4);
+    else if (/walk|goes|comes|approach|shuffl|sneak|stagger|limp/.test(l)) { if (style) ev({ walkStyle: style }, 0); ev({ walk_to: [a.start[0] * 0.3, 2], speed: 'walk' }, 4); if (style) ev({ walkStyle: null }, 0); }
+    const clip = MOTION_WORDS.find(([re]) => re.test(l))?.[1];
+    if (clip && clip !== 'talk') { ev({ act: clip }, 3); ev({ act: null }, 0.5); }
     if (/wave/.test(l)) { ev({ wave: true }, 2); ev({ wave: false }, 0); }
     if (/danc/.test(l)) { ev({ state: 'dance' }, 5); ev({ state: 'idle' }, 0); }
     if (/talk|speak|say/.test(l)) { ev({ talk: true }, 3); ev({ talk: false }, 0); }
@@ -126,7 +133,7 @@ export function sceneSchema() {
         who: { type: 'integer', description: 'index of the character in the scene (0-based)' },
         start: { type: 'array', items: { type: 'number' }, description: '[x, z] metres; the open floor is about -3..3 by -3..3' },
         facing: { type: 'number', description: 'degrees, 0 faces +z (towards the default camera), 90 faces +x' },
-        events: { type: 'array', items: { type: 'object', description: 'one of: {t, walk_to:[x,z], speed:"walk|jog|run", facing} {t, state:"idle|dance"} {t, wave:bool} {t, talk:bool} {t, pose:"' + Object.keys(POSES).join('|') + '" or a pose spec or null, fade} {t, expression:"' + Object.keys(EXPRESSIONS).join('|') + '", amount} {t, look:[x,z] or actor index} {t, turn:degrees}' } },
+        events: { type: 'array', items: { type: 'object', description: 'one of: {t, walk_to:[x,z], speed:"walk|jog|run", facing} {t, state:"idle|dance"} {t, wave:bool} {t, talk:bool} {t, act:"' + Object.keys(MOTION_LABEL).filter((k) => !k.startsWith('walk_')).join('|') + '" or null (full-body motion clip; end it with act:null)} {t, walkStyle:"' + WALK_STYLES.join('|') + '" or null} {t, pose:"' + Object.keys(POSES).join('|') + '" or a pose spec or null, fade} {t, expression:"' + Object.keys(EXPRESSIONS).join('|') + '", amount} {t, look:[x,z] or actor index} {t, turn:degrees}' } },
       }, required: ['who', 'events'] } },
       camera: { type: 'array', items: { type: 'object', description: '{t, from:[x,y,z], to:[x,y,z] or "actor:N", fov (degrees), ease:bool}' } },
       notes: { type: 'string' },

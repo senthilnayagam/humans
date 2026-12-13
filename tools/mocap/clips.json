@@ -66,5 +66,190 @@
  "cheer": {
   "file": "cheer.fbx",
   "kind": "act"
+ },
+ "talk": {
+  "file": "talk.fbx",
+  "kind": "act"
+ },
+ "argue": {
+  "file": "argue.fbx",
+  "kind": "act"
+ },
+ "phone": {
+  "file": "phone.fbx",
+  "kind": "act"
+ },
+ "texting": {
+  "file": "texting.fbx",
+  "kind": "act"
+ },
+ "point": {
+  "file": "point.fbx",
+  "kind": "act"
+ },
+ "clap": {
+  "file": "clap.fbx",
+  "kind": "act"
+ },
+ "thumbs_up": {
+  "file": "thumbs_up.fbx",
+  "kind": "act"
+ },
+ "shrug": {
+  "file": "shrug.fbx",
+  "kind": "act"
+ },
+ "bow": {
+  "file": "bow.fbx",
+  "kind": "act"
+ },
+ "salute": {
+  "file": "salute.fbx",
+  "kind": "act"
+ },
+ "laugh": {
+  "file": "laugh.fbx",
+  "kind": "act"
+ },
+ "cry": {
+  "file": "cry.fbx",
+  "kind": "act"
+ },
+ "angry": {
+  "file": "angry.fbx",
+  "kind": "act"
+ },
+ "victory": {
+  "file": "victory.fbx",
+  "kind": "act"
+ },
+ "defeated": {
+  "file": "defeated.fbx",
+  "kind": "act"
+ },
+ "sad_idle": {
+  "file": "sad_idle.fbx",
+  "kind": "act"
+ },
+ "look_around": {
+  "file": "look_around.fbx",
+  "kind": "act"
+ },
+ "pick_up": {
+  "file": "pick_up.fbx",
+  "kind": "act"
+ },
+ "drink": {
+  "file": "drink.fbx",
+  "kind": "act"
+ },
+ "yell": {
+  "file": "yell.fbx",
+  "kind": "act"
+ },
+ "kneel": {
+  "file": "kneel.fbx",
+  "kind": "act"
+ },
+ "pray": {
+  "file": "pray.fbx",
+  "kind": "act"
+ },
+ "sleep": {
+  "file": "sleep.fbx",
+  "kind": "act"
+ },
+ "fight_idle": {
+  "file": "fight_idle.fbx",
+  "kind": "act"
+ },
+ "punch": {
+  "file": "punch.fbx",
+  "kind": "act"
+ },
+ "think": {
+  "file": "think.fbx",
+  "kind": "act"
+ },
+ "raise_hand": {
+  "file": "raise_hand.fbx",
+  "kind": "act"
+ },
+ "greet": {
+  "file": "greet.fbx",
+  "kind": "act"
+ },
+ "nervous": {
+  "file": "nervous.fbx",
+  "kind": "act"
+ },
+ "sit_laugh": {
+  "file": "sit_laugh.fbx",
+  "kind": "act",
+  "seated": true
+ },
+ "sit_disapprove": {
+  "file": "sit_disapprove.fbx",
+  "kind": "act",
+  "seated": true
+ },
+ "type": {
+  "file": "type.fbx",
+  "kind": "act",
+  "seated": true
+ },
+ "dance_swing": {
+  "file": "dance_swing.fbx",
+  "kind": "dance"
+ },
+ "dance_twist": {
+  "file": "dance_twist.fbx",
+  "kind": "dance"
+ },
+ "dance_rumba": {
+  "file": "dance_rumba.fbx",
+  "kind": "dance"
+ },
+ "walk_old": {
+  "file": "walk_old.fbx",
+  "kind": "walk",
+  "loco": true,
+  "style": true
+ },
+ "walk_sneak": {
+  "file": "walk_sneak.fbx",
+  "kind": "walk",
+  "loco": true,
+  "style": true
+ },
+ "walk_happy": {
+  "file": "walk_happy.fbx",
+  "kind": "walk",
+  "loco": true,
+  "style": true
+ },
+ "walk_sad": {
+  "file": "walk_sad.fbx",
+  "kind": "walk",
+  "loco": true,
+  "style": true
+ },
+ "walk_drunk": {
+  "file": "walk_drunk.fbx",
+  "kind": "walk",
+  "loco": true,
+  "style": true
+ },
+ "walk_injured": {
+  "file": "walk_injured.fbx",
+  "kind": "walk",
+  "loco": true,
+  "style": true
+ },
+ "walk_texting": {
+  "file": "walk_texting.fbx",
+  "kind": "walk",
+  "loco": true,
+  "style": true
  }
 }

@@ -298,6 +298,7 @@ export class Crowd {
       const side = i < half ? -1 : 1, j = side < 0 ? i : i - half;
       const p = person(r, { age: ageFor(r, mix), sex: sexFor(r, mix) });
       const ch = await this._spawn({ ...p, ...casual(r, p) }, { side, pace: range(r, 0.85, 1.15) * (p.age > 62 ? 0.75 : 1) });
+      this._walkStyle(ch, p.age > 64 ? 'walk_old' : p.age > 15 && p.age < 40 && r() < 0.2 ? 'walk_texting' : null);
       const spot = this._kerbSpot(side, j, half, r);
       ch.placeAt(spot.x, spot.z, side < 0 ? 0 : Math.PI);
       ch.path = { type: 'still' }; ch.setState('idle');
@@ -358,6 +359,7 @@ export class Crowd {
       const age = role === 'kid' ? Math.round(range(r, 5, 11)) : role === 'bench' && r() < 0.6 ? Math.round(range(r, 58, 80)) : mix === 'kids' ? Math.round(range(r, 5, 12)) : ageFor(r, mix === 'kids' ? 'mixed' : mix);
       const p = person(r, { age, sex: sexFor(r, mix) });
       const ch = await this._spawn({ ...p, ...casual(r, p) }, { role, pace: age > 62 ? 0.7 : age < 12 ? 1 : range(r, 0.85, 1.1) });
+      this._walkStyle(ch, age > 64 ? 'walk_old' : age > 15 && age < 40 && r() < 0.15 ? 'walk_texting' : age < 12 && r() < 0.4 ? 'walk_happy' : null);
       if (role === 'bench') {
         const b = this.benches[i % this.benches.length], k = b.used++ % 2 ? 0.45 : -0.45;
         this._sit(ch, b.x + k * Math.cos(b.face), b.z - k * Math.sin(b.face) + (b.face ? 0.05 : -0.05), b.face, b.seat, r() < 0.5 ? 'sit_talk' : 'sit_idle');
@@ -367,6 +369,7 @@ export class Crowd {
         ch.placeAt(chatC.x + Math.sin(a) * 0.75, chatC.z + Math.cos(a) * 0.75, a + Math.PI);
         ch.path = { type: 'still' }; ch.setState('idle'); if (ch.body.face) ch.body.face.talk = r() < 0.5 ? 0.8 : 0;
         ch.body.face?.setExpression(pickR(r, ['smile', 'laugh', 'neutral', 'thinking']));
+        this._act(ch, pickR(r, ['talk', 'talk', 'laugh', 'argue', 'shrug', 'think']), r());
       } else if (role === 'pair' && pairLead) {
         ch.crowd.follow = pairLead; pairLead = null;
         const L = ch.crowd.follow.group.position; ch.placeAt(L.x + 0.7, L.z, 0);
@@ -387,12 +390,15 @@ export class Crowd {
       const c = m.crowd;
       if (c.role === 'stroll' || c.role === 'kid' || (c.role === 'pair' && !c.follow)) {
         if (m.path.type === 'still') {
+          if (c.pauseAct && !m.loco.act) { if (this._act(m, c.pauseAct)) c.wait = Math.max(c.wait, 3.5); c.pauseAct = null; }
           c.wait = (c.wait ?? 0) - dt;
+          if (c.wait <= 0 && m.loco.act) m.setAct(null);
           if (c.wait <= 0) {
             const s = this._randSpot(r);
             m.path = { type: 'goto', target: new THREE.Vector3(s.x, 0, s.z) };
             m.setState(c.role === 'kid' ? (r() < 0.6 ? 'jog' : 'run') : 'walk');
             c.wait = c.role === 'kid' ? range(r, 0.3, 1.5) : range(r, 1.5, 6);
+            c.pauseAct = c.role === 'stroll' && r() < 0.35 ? pickR(r, ['phone', 'texting', 'look_around', 'drink']) : null;
           }
         }
       } else if (c.follow) {
@@ -404,6 +410,10 @@ export class Crowd {
       }
     }
   }
+
+  // play a motion clip if the library has it (older clip files may not); returns whether it did
+  _act(ch, name, phase) { if (!ch.useMocap || !ch.mocap?.clips[name]) return false; ch.setAct(name, { phase, fade: 2.5 }); return true; }
+  _walkStyle(ch, name) { if (name && ch.mocap?.clips[name]) ch.setWalkStyle(name); }
 
   // ------------------------------------------------ seated people (benches, stands)
   // Sit `ch` with the hip joint over a seat whose top is at `seatY`. Seated clips drop the hips by

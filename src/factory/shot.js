@@ -43,7 +43,7 @@ export class Shot {
       return pack({
         name: ch.user.name, body: ch.body.mh ? 'realistic' : 'procedural', preset: ch.user.preset, user: ch.user, outfit: ch.outfit,
         position: [p.x, p.z], heading: THREE.MathUtils.radToDeg(ch.heading), path: ch.path, state: ch.state || 'idle',
-        gesture: ch.loco.gesture || null, act: ch.loco.act || null,
+        gesture: ch.loco.gesture || null, act: ch.loco.act || null, walkStyle: ch.walkStyle || null,
         expression: ch.body.face?.expression || null, talk: ch.body.face?.talk || 0,
       });
     });
@@ -89,6 +89,7 @@ export class Shot {
           ch.setState(c.state || 'idle');
           ch.loco.gesture = c.gesture || null;
           if (c.act) ch.setAct(c.act);
+          if (c.walkStyle) ch.setWalkStyle(c.walkStyle);
         }
         await ch.dressed;
         if (ch.body.face) { if (c.expression) ch.body.face.setExpression(c.expression); ch.body.face.talk = c.talk || 0; }

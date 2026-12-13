@@ -40,6 +40,16 @@ export class Character {
   }
 
   setState(s) { this.state = s; this.loco.setState(s); }
+  // walk in a style (walk_old, walk_happy, walk_sneak…, see anim/motions.js); null = normal walk.
+  // The style's natural pace becomes this character's walking speed.
+  setWalkStyle(name) {
+    this.walkStyle = name || null;
+    if (this.loco.walkSpeed0 === undefined) this.loco.walkSpeed0 = this.loco.walkSpeed;
+    const styled = this.mocap?.setWalkStyle(name);
+    const v = styled ? this.mocap.vNat.get(this.mocap.walk) : null;
+    this.loco.walkSpeed = v ? Math.min(this.loco.walkSpeed0 * 1.1, Math.max(0.35, v)) : this.loco.walkSpeed0;
+    if (this.state === 'walk') this.setState('walk');
+  }
   // play an action clip (sit_idle, sit_clap, sit_cheer, sit_talk, cheer…); null returns to locomotion
   setAct(name, { phase, fade } = {}) {
     this.loco.act = name || null; this.loco.actPhase = phase; this.loco.actFade = fade;

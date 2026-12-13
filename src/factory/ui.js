@@ -11,6 +11,8 @@ import { HAIR } from '../clothes/outfits.js';
 import { defaultHeight } from '../body/params.js';
 import { Crowd, CROWDS, MIXES } from './crowd.js';
 import { RESOLUTIONS, CAMERA_PATHS } from './shot.js';
+import { MOTION_GROUPS, WALK_STYLES, MOTION_LABEL } from '../anim/motions.js';
+import { loadClips } from '../anim/mocap.js';
 
 const css = `
 #fx{position:fixed;left:10px;top:52px;width:360px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:rgba(24,24,28,.94);color:#e9e7e2;font:12px/1.4 system-ui,sans-serif;border-radius:8px;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.3)}
@@ -56,6 +58,7 @@ export function mountFactory(app) {
   const skinSwatch = (x) => { const a = [241, 211, 189], b = [62, 38, 26], t = Math.pow(x, 0.9); return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')})`; };
   document.addEventListener('click', () => el.querySelector('.pkpop')?.remove());
   const crowd = new Crowd(app);
+  let clipNames = null; loadClips().then((c) => { clipNames = new Set(Object.keys(c || {})); if (tab === 'mot') render(); }).catch(() => {});
   let watchT = 0;
   const cp = { kind: 'flythrough', subject: 'stage', dur: 6, replace: false };
   const watchPlay = () => { clearInterval(watchT); watchT = setInterval(() => { const sh = api.shot; if (tab !== 'shot' || !sh) return clearInterval(watchT); const T = el.querySelector('#fxShT'); if (T) { T.value = sh.t; el.querySelector('#fxShTv').textContent = sh.t.toFixed(2) + 's'; } if (!sh.playing) { clearInterval(watchT); render(); } }, 100); };
@@ -296,7 +299,9 @@ export function mountFactory(app) {
         <textarea class="json" id="fxScene">${lastScene ? JSON.stringify(lastScene, null, 1) : ''}</textarea>
         <div class="row"><button class="g" id="fxLoadJ">Use JSON</button><button class="g" id="fxSaveS">⬇ Save scene</button><button class="g" id="fxLoadS">⬆ Load scene</button></div>
         <div class="slot"><h4>Pose the selected character</h4><div class="row">${Object.keys(POSES).map((p) => `<button class="g" data-p="${p}">${p}</button>`).join('')}<button class="g" data-p="">release</button></div></div>
-        <div class="slot"><h4>Expression</h4><div class="row">${Object.keys(EXPRESSIONS).map((p) => `<button class="g" data-e="${p}">${p}</button>`).join('')}</div></div>`;
+        <div class="slot"><h4>Expression</h4><div class="row">${Object.keys(EXPRESSIONS).map((p) => `<button class="g" data-e="${p}">${p}</button>`).join('')}</div></div>
+        <div class="slot"><h4>Motion clips for the selected character</h4>${clipNames ? MOTION_GROUPS.map(([g, list]) => { const have = list.filter((k) => clipNames.has(k)); return have.length ? `<div class="note">${g}</div><div class="row">${have.map((k) => `<button class="g" data-act="${k}">${MOTION_LABEL[k] || k}</button>`).join('')}</div>` : ''; }).join('') + '<div class="row"><button class="g" data-act="">■ stop clip</button></div>' : '<div class="note">loading the motion library…</div>'}</div>
+        <div class="slot"><h4>Walk style</h4><div class="row"><button class="g" data-ws="">normal</button>${WALK_STYLES.filter((k) => clipNames?.has(k)).map((k) => `<button class="g" data-ws="${k}">${MOTION_LABEL[k] || k}</button>`).join('')}</div></div>`;
       const set = (s) => { lastScene = s; player.load(s); body.querySelector('#fxScene').value = JSON.stringify(s, null, 1); status(`scene ready: ${s.duration}s, ${s.actors.length} actor(s)${s.notes ? ' — ' + s.notes : ''}`); };
       body.querySelector('#fxGen').onclick = async () => {
         const text = body.querySelector('#fxMot').value;
@@ -312,6 +317,8 @@ export function mountFactory(app) {
       body.querySelector('#fxLoadS').onclick = () => upload(set);
       body.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { const c = app.selected(); if (!c) return; c.path = { type: 'still' }; c.setState('idle'); c.setPose(b.dataset.p || null); });
       body.querySelectorAll('[data-e]').forEach((b) => b.onclick = () => app.selected()?.body.face?.setExpression(b.dataset.e));
+      body.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => { const c = app.selected(); if (!c) return status('select a character first'); c.setAct(b.dataset.act || null, { fade: 3 }); status(b.dataset.act ? `${c.user.name || c.user.preset}: ${MOTION_LABEL[b.dataset.act] || b.dataset.act}` : 'clip stopped'); });
+      body.querySelectorAll('[data-ws]').forEach((b) => b.onclick = () => { const c = app.selected(); if (!c) return status('select a character first'); c.setWalkStyle(b.dataset.ws || null); status(`walk style: ${MOTION_LABEL[b.dataset.ws] || 'normal'}${c.path.type === 'still' ? ' — shows when the character walks (stroll layout, or walk_to in a scene)' : ''}`); });
     } else {
       body.innerHTML = `<div class="note">Claude API key (stored only in this browser's localStorage; sent only to api.anthropic.com). Without one, the offline parsers are used.</div>
         <label>key <input type="password" id="fxKey" value="${esc(store.key)}" style="flex:1"></label><label>model <input type="text" id="fxModel" value="${esc(store.model)}" style="flex:1"></label>

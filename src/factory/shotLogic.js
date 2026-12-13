@@ -46,7 +46,7 @@ export function validateShot(cfg, { crowdKinds = null } = {}) {
     if (c.position !== undefined && !vec(c.position, 2)) bad(`${p}.position`, 'must be [x, z] numbers');
     if (c.heading !== undefined && !fin(c.heading)) bad(`${p}.heading`, 'must be a number');
     if (c.path !== undefined && c.path !== null && !(isObj(c.path) && typeof c.path.type === 'string')) bad(`${p}.path`, 'must be an object with a type');
-    for (const k of ['state', 'gesture', 'act', 'expression', 'body', 'name']) if (c[k] !== undefined && c[k] !== null && typeof c[k] !== 'string') bad(`${p}.${k}`, 'must be text');
+    for (const k of ['state', 'gesture', 'act', 'walkStyle', 'expression', 'body', 'name']) if (c[k] !== undefined && c[k] !== null && typeof c[k] !== 'string') bad(`${p}.${k}`, 'must be text');
     if (c.talk !== undefined && !fin(c.talk)) bad(`${p}.talk`, 'must be a number');
   });
 

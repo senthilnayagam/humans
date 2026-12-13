@@ -14,6 +14,7 @@ import { loadClips } from './anim/mocap.js';
 import { EXPRESSIONS } from './face/arkit.js';
 import { FaceCapture, FaceTrack } from './face/capture.js';
 import { Shot } from './factory/shot.js';
+import { MOTION_GROUPS, WALK_STYLES, MOTION_LABEL } from './anim/motions.js';
 import { mountFactory } from './factory/ui.js';
 const clipsReady = loadClips();
 
@@ -173,6 +174,12 @@ fOut.add(edit, 'shoes', Object.keys(SHOES)); fOut.addColor(edit, 'shoeColor');
 fOut.add({ apply: () => redressSelected() }, 'apply').name('✓ Apply outfit (fast)');
 
 fAct.add(edit, 'state', ['idle', 'walk', 'jog', 'run', 'wave', 'dance']).onChange((s) => { if (!selected) return; selected.loco.gesture = s === 'wave' ? 'wave' : null; selected.setState(s === 'wave' ? 'idle' : s); if (s === 'idle' || s === 'wave' || s === 'dance') selected.path = { type: 'still' }; else if (selected.path.type === 'still' && settings.layout === 'stroll') layoutChar(selected, chars.indexOf(selected), chars.length); });
+// motion library: an action clip (full body) and a walking style for the selected character
+const motionPick = { act: '—', walkStyle: 'normal' };
+const actOpts = { '— none —': '—' }; for (const [g, list] of MOTION_GROUPS) for (const k of list) actOpts[`${g}: ${MOTION_LABEL[k] || k}`] = k;
+const walkOpts = { normal: 'normal' }; for (const k of WALK_STYLES) walkOpts[MOTION_LABEL[k] || k] = k;
+fAct.add(motionPick, 'act', actOpts).name('action clip').onChange((k) => { if (!selected) return; if (k !== '—' && !selected.mocap?.clips[k]) return setStatus(`"${MOTION_LABEL[k] || k}" isn't in the loaded motion library`); selected.setAct(k === '—' ? null : k); });
+fAct.add(motionPick, 'walkStyle', walkOpts).name('walk style').onChange((k) => { if (!selected) return; if (k !== 'normal' && !selected.mocap?.clips[k]) return setStatus(`"${MOTION_LABEL[k] || k}" walk isn't in the loaded motion library`); selected.setWalkStyle(k === 'normal' ? null : k); });
 fAct.add({ rag: () => selected?.goRagdoll(new THREE.Vector3(0, 30, -60).applyAxisAngle(new THREE.Vector3(0, 1, 0), selected.heading)) }, 'rag').name('Ragdoll (R)');
 fAct.add({ up: () => selected?.recover() }, 'up').name('Get up (G)');
 const exportOpts = { size: 'compact' };
@@ -233,6 +240,7 @@ function select(ch) {
   if (!ch.source || ch.source === 'procedural' || ch.source === 'mh') Object.assign(edit, ch.user);
   Object.assign(edit, ch.outfit || {});
   edit.state = ch.loco.gesture === 'wave' ? 'wave' : (ch.state || 'idle');
+  motionPick.act = ch.loco.act || '—'; motionPick.walkStyle = ch.walkStyle || 'normal';
   gui.controllersRecursive().forEach((c) => c.updateDisplay());
   factoryOnSelect();
   setStatus(`selected: ${ch.user.name || ch.user.preset || 'imported'}${ch.stats ? ` — ${ch.stats.tris.toLocaleString()} tris` : ''}`);
@@ -326,7 +334,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 window.addEventListener('keydown', (e) => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-  if (e.key === 'r' && selected) fAct.controllers[1].object.rag();
+  if (e.key === 'r' && selected) selected.goRagdoll(new THREE.Vector3(0, 30, -60).applyAxisAngle(new THREE.Vector3(0, 1, 0), selected.heading));
   if (e.key === 'g' && selected) selected.recover();
 });
 
