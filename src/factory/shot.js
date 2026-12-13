@@ -22,6 +22,36 @@ const unpack = (v) => (v && v.v3 ? new THREE.Vector3(...v.v3) : Array.isArray(v)
 const r3 = (v) => v.toArray().map((x) => +x.toFixed(3));
 const ease = (u) => u * u * (3 - 2 * u);
 
+// A plain chair (and a desk for typing) under a character playing a seated clip, with the hips
+// lowered onto it — the same seat geometry the crowd benches use (seated clips drop the hips by
+// ~0.43 hip heights; the hip joint sits ~9 cm above the seat, scaled with the body).
+const WOOD = new THREE.MeshStandardMaterial({ color: '#7a5233', roughness: 0.7 });
+const STEEL = new THREE.MeshStandardMaterial({ color: '#3a3a3a', roughness: 0.5, metalness: 0.6 });
+function block(g, w, h, d, x, y, z, mat, ry) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; g.add(m); return m;
+}
+function seatOn(ch, g, act) {
+  const k = ch.P.H / 1.7, seatY = Math.max(0.28, 0.46 * k), h = ch.heading;
+  const p = ch.group.position, fx = Math.sin(h), fz = Math.cos(h), sx = Math.cos(h), sz = -Math.sin(h);
+  const at = (fwd, side, y, w, hh, d, mat) => block(g, w, hh, d, p.x + fx * fwd + sx * side, y, p.z + fz * fwd + sz * side, mat, h);
+  const W = 0.48 * k, D = 0.44 * k;
+  at(0.04 * k, 0, seatY - 0.025, W, 0.05, D, WOOD); // seat
+  at(0.04 * k - D / 2 + 0.02, 0, seatY + 0.24 * k, W, 0.42 * k, 0.04, WOOD); // back
+  for (const a of [-1, 1]) for (const b of [-1, 1]) at(0.04 * k + b * (D / 2 - 0.03), a * (W / 2 - 0.03), (seatY - 0.05) / 2, 0.035, seatY - 0.05, 0.035, STEEL);
+  if (act === 'type') { // desk in front, keyboard height
+    const top = Math.max(0.45, 0.74 * k), dz = 0.5 * k;
+    at(dz, 0, top - 0.02, 1.1 * k, 0.04, 0.6 * k, WOOD);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) at(dz + b * 0.26 * k, a * 0.5 * k, (top - 0.04) / 2, 0.04, top - 0.04, 0.04, STEEL);
+  }
+  const hipsY = ch.mocap?.hipsY ?? ch.P.H * 0.53;
+  p.y = seatY - (hipsY * (1 - 0.43) - 0.085 * k);
+  ch.seated = true;
+  const clip = act && ch.mocap?.clips[act];
+  if (clip) { ch.mocap.dance = clip; ch.mocap.danceW = 1; ch.mocap.danceT = (ch.loco.actPhase ?? 0) * clip.duration; } // start already seated
+}
+function disposeProps(g) { g.traverse((o) => o.geometry?.dispose()); g.clear(); }
+
 export class Shot {
   // app: { chars, camera, controls, settings, factory (player, crowd), clearChars(), spawnChar(c, i),
   //        relayout(), advance(sec) (async), render(), canvas, setStatus }
@@ -43,7 +73,7 @@ export class Shot {
       return pack({
         name: ch.user.name, body: ch.body.mh ? 'realistic' : 'procedural', preset: ch.user.preset, user: ch.user, outfit: ch.outfit,
         position: [p.x, p.z], heading: THREE.MathUtils.radToDeg(ch.heading), path: ch.path, state: ch.state || 'idle',
-        gesture: ch.loco.gesture || null, act: ch.loco.act || null, walkStyle: ch.walkStyle || null,
+        gesture: ch.loco.gesture || null, act: ch.loco.act || null, actPhase: ch.loco.act && Number.isFinite(ch.loco.actPhase) ? ch.loco.actPhase : undefined, walkStyle: ch.walkStyle || null, seat: ch.seated ? true : undefined,
         expression: ch.body.face?.expression || null, talk: ch.body.face?.talk || 0,
       });
     });
@@ -77,6 +107,7 @@ export class Shot {
     const all = cfg.characters || [], list = all.filter((c) => !c.skipped);
     const renum = new Map(); all.forEach((c, i) => { if (!c.skipped) renum.set(i, renum.size); });
     const built = []; let crowdTouched = false;
+    const props = new THREE.Group(); props.name = 'shot props'; // chairs/desks for seated characters
     try {
       for (let i = 0; i < list.length; i++) {
         say(`shot: building character ${i + 1}/${list.length}…`);
@@ -88,11 +119,12 @@ export class Shot {
           if (c.path) ch.path = c.path;
           ch.setState(c.state || 'idle');
           ch.loco.gesture = c.gesture || null;
-          if (c.act) ch.setAct(c.act);
+          if (c.act) ch.setAct(c.act, { phase: Number.isFinite(c.actPhase) ? c.actPhase : undefined });
           if (c.walkStyle) ch.setWalkStyle(c.walkStyle);
         }
         await ch.dressed;
         if (ch.body.face) { if (c.expression) ch.body.face.setExpression(c.expression); ch.body.face.talk = c.talk || 0; }
+        if (c.seat && c.position) seatOn(ch, props, c.act);
       }
       if (cfg.crowd) {
         say('shot: building the crowd…');
@@ -102,6 +134,7 @@ export class Shot {
     } catch (e) {
       // 3a. failed: throw away what was built and put the old stage back as it was
       for (const ch of built) ch.dispose();
+      disposeProps(props);
       settings.layout = prev.layout; settings.anim = prev.anim;
       if (crowdTouched) {
         if (prev.crowd) await factory.crowd.create(prev.crowd.kind, { count: prev.crowd.opts.n, mix: prev.crowd.opts.mix, seed: prev.crowd.opts.seed, uniform: prev.crowd.opts.uniform }).catch(() => {});
@@ -113,6 +146,8 @@ export class Shot {
     factory.player.stop();
     if (!cfg.crowd) factory.crowd.clear();
     await this.app.replaceChars(built);
+    if (this.props) { this.props.removeFromParent(); disposeProps(this.props); }
+    this.props = props; if (props.children.length) this.app.scene?.add(props);
     if (!list.some((c) => c.position)) this.app.relayout();
     this.name = String(cfg.name || this.name).replace(/[^\w.-]+/g, '_').slice(0, 64) || 'shot';
     Object.assign(this.render, cfg.render || {});

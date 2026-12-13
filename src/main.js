@@ -413,7 +413,7 @@ const factory = mountFactory({ chars, camera, controls, setStatus, selected: () 
 window.__factory = factory;
 // shots: export / rebuild / camera marks / headless frames (tools/render.mjs)
 const shot = new Shot({
-  chars, camera, controls, settings, factory, setStatus, canvas: renderer.domElement,
+  chars, camera, controls, settings, factory, setStatus, scene, canvas: renderer.domElement,
   clearChars: async () => { for (const c of chars.splice(0)) c.dispose(); selected = null; updateHelpers(); },
   // a shot loaded successfully: the old characters go, the newly built ones (not yet in `chars`) take over
   replaceChars: async (list) => { for (const c of chars.splice(0, chars.length, ...list)) c.dispose(); select(chars[0] || null); updateHelpers(); },
