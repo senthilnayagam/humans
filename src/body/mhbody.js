@@ -424,13 +424,21 @@ export async function attachProxy(body, cat, name, opts = {}) {
   }
   // garments are often sewn from panels whose seam vertices sit on top of each other but get
   // skinned a little differently, so seams open into slits when the body moves: weld them
+  // (exactly: same position and weights). Vertices a little apart (≤ 3 mm — panels that overlap
+  // at a seam, e.g. the inner leg of trousers) keep their position but share skin weights, so the
+  // seam can't pull open into a hole when the legs spread (sitting, kneeling).
   if (assetCat === 'clothes') {
-    const seen = new Map(), q = 2000;
+    const cell = 0.003, grid = new Map(), key = (a, b, c) => a + ',' + b + ',' + c;
     for (let i = 0; i < nv; i++) {
-      const k = Math.round(vp[i * 3] * q) + ',' + Math.round(vp[i * 3 + 1] * q) + ',' + Math.round(vp[i * 3 + 2] * q);
-      const j = seen.get(k);
-      if (j === undefined) { seen.set(k, i); continue; }
-      vp.copyWithin(i * 3, j * 3, j * 3 + 3); vsi.copyWithin(i * 4, j * 4, j * 4 + 4); vsw.copyWithin(i * 4, j * 4, j * 4 + 4);
+      const x = vp[i * 3], y = vp[i * 3 + 1], z = vp[i * 3 + 2], gx = Math.floor(x / cell), gy = Math.floor(y / cell), gz = Math.floor(z / cell);
+      let j = -1, best = cell * cell;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const k of grid.get(key(gx + a, gy + b, gz + c)) || []) {
+        const dx = vp[k * 3] - x, dy = vp[k * 3 + 1] - y, dz = vp[k * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz;
+        if (d < best) { best = d; j = k; }
+      }
+      if (j < 0) { const g = key(gx, gy, gz); (grid.get(g) || grid.set(g, []).get(g)).push(i); continue; }
+      if (best < 2.5e-7) vp.copyWithin(i * 3, j * 3, j * 3 + 3); // ≤ 0.5 mm: the same point
+      vsi.copyWithin(i * 4, j * 4, j * 4 + 4); vsw.copyWithin(i * 4, j * 4, j * 4 + 4);
     }
   }
   const nr = e.nr, rp = new Float32Array(nr * 3), rsi = new Uint16Array(nr * 4), rsw = new Float32Array(nr * 4);
@@ -488,7 +496,7 @@ export async function wearClothes(body, names, opts = {}) {
     const tucked = /tucked|bodice|camisole|tube/.test(top.userData.asset);
     const [outer, inner] = tucked ? [bottom, top] : [top, bottom];
     tuckUnder(inner, outer);
-    lift(outer, 0.003 * body.mh.height / 1.7);
+    lift(outer, 0.005 * body.mh.height / 1.7);
   }
 }
 function lift(mesh, d, keepBelowKnee = false) {
@@ -503,6 +511,58 @@ function lift(mesh, d, keepBelowKnee = false) {
   mesh.userData.lifted = d;
   mesh.material.polygonOffsetFactor -= 1; mesh.material.polygonOffsetUnits -= 2;
 }
+function hugged(P, m, k, rings = 2, near = 0.018) {
+  const nv = P.entry.nv, idx = P.index;
+  // panels: points of different garment vertices that sit together (same body references, ~1 mm
+  // offset) count as one, so panel seams are not mistaken for the garment's edges
+  const uni = new Uint32Array(nv), seen = new Map();
+  for (let i = 0; i < nv; i++) {
+    const k = [0, 1, 2].map((j) => P.refs[i * 3 + j] + ':' + Math.round(P.w[i * 3 + j] * 50)).sort().join() + '|' + [0, 1, 2].map((c) => Math.round(P.off[i * 3 + c] / 0.0015)).join();
+    const j = seen.get(k); if (j === undefined) { seen.set(k, i); uni[i] = i; } else uni[i] = j;
+  }
+  const src = Uint32Array.from(P.src, (v) => uni[v]);
+  // edges in garment-vertex space (render vertices -> source vertices); boundary = edge of one face
+  const edges = new Map(), nbr = Array.from({ length: nv }, () => []);
+  for (let f = 0; f < idx.length; f += 3) for (let j = 0; j < 3; j++) {
+    const a = src[idx[f + j]], b = src[idx[f + (j + 1) % 3]];
+    if (a === b) continue;
+    const key = a < b ? a * nv + b : b * nv + a;
+    if (!edges.has(key)) { nbr[a].push(b); nbr[b].push(a); }
+    edges.set(key, (edges.get(key) || 0) + 1);
+  }
+  const ring = new Int32Array(nv).fill(-1), q = [];
+  for (const [key, c] of edges) if (c === 1) { const a = Math.floor(key / nv), b = key % nv; for (const v of [a, b]) if (ring[v] < 0) { ring[v] = 0; q.push(v); } }
+  for (let h = 0; h < q.length; h++) { const v = q[h]; if (ring[v] >= rings) continue; for (const u of nbr[v]) if (ring[u] < 0) { ring[u] = ring[v] + 1; q.push(u); } }
+  let any = false;
+  for (let i = 0; i < nv; i++) {
+    if (ring[i] >= 0 && ring[i] < rings) continue; // near an edge (or isolated): keep the skin
+    const ox = P.off[i * 3], oy = P.off[i * 3 + 1], oz = P.off[i * 3 + 2];
+    if (Math.hypot(ox, oy, oz) > near * k) continue;
+    for (let j = 0; j < 3; j++) if (P.w[i * 3 + j] > 0.2 && P.refs[i * 3 + j] < m.length) { m[P.refs[i * 3 + j]] = 1; any = true; }
+  }
+  return any;
+}
+
+let nbrCache = null;
+function bodyNbrs(A, nB) {
+  if (nbrCache?.A === A) return nbrCache.n;
+  const sets = Array.from({ length: nB }, () => new Set()), q = A.quadV;
+  for (let f = 0; f < q.length; f += 4) for (let j = 0; j < 4; j++) {
+    const a = q[f + j], b = q[f + (j + 1) % 4];
+    if (a < nB && b < nB && a !== b) { sets[a].add(b); sets[b].add(a); }
+  }
+  const n = sets.map((x) => Uint32Array.from(x));
+  nbrCache = { A, n };
+  return n;
+}
+function close(set, nbr, r) {
+  const n = set.length;
+  let cur = set.slice();
+  for (let k = 0; k < r; k++) { const nx = cur.slice(); for (let i = 0; i < n; i++) if (cur[i]) for (const j of nbr[i]) nx[j] = 1; cur = nx; }
+  for (let k = 0; k < r; k++) { const nx = cur.slice(); for (let i = 0; i < n; i++) if (cur[i]) for (const j of nbr[i]) if (!cur[j]) { nx[i] = 0; break; } cur = nx; }
+  for (let i = 0; i < n; i++) set[i] = cur[i] || set[i];
+}
+
 // base-vertex mask of skin hidden under the worn clothes, as subdivided (welded) vertex flags
 export async function clothesHideMask(body) {
   const A = body.mh.A, nB = A.meta.nBody;
@@ -512,8 +572,21 @@ export async function clothesHideMask(body) {
     if (!key.startsWith('clothes-')) continue;
     const P = await loadProxy(A, 'clothes', mesh.userData.asset);
     for (const d of P?.dels || []) { m[d * 3] = 1; any = true; }
-    // and everything the garment is fitted over, two rings in from its edges (catches skin that
-    // the item's own delete list misses, e.g. elbows and knees poking through when animated)
+    // and the skin a garment hugs, two rings in from its edges: catches skin the item's own delete
+    // list misses (thighs through trousers when sitting, hips through a sweater when bending).
+    // Only where the garment is fitted close (small offset), so a loose skirt keeps the legs under it.
+    // trousers, tops and suits are closed tubes: all the skin inside can go; skirts and dresses
+    // only where they sit close, so the legs under a loose skirt stay
+    const loose = P.entry.slot === 'dress' || /skirt/.test(P.entry.name);
+    if (P && !/glasses|hat|beard|shoes/.test(key)) {
+      const set = new Uint8Array(nB);
+      if (hugged(P, set, body.mh.height / 1.7, 2, loose ? 0.018 : 0.08)) {
+        // a low-poly garment pins only scattered body points: close the gaps between them
+        // (grow, then shrink back by the same number of rings, so the hems stay where they are)
+        close(set, bodyNbrs(A, nB), loose ? 2 : 6);
+        for (let i = 0; i < nB; i++) if (set[i]) { m[i * 3] = 1; any = true; }
+      }
+    }
   }
   if (!any) return null;
   if (!body.weld || body.weld.P.length / 3 === nB) return m;
@@ -549,11 +622,11 @@ export function tuckUnder(inner, outer, gap = 0.018) {
   for (let v = 0; v < ni; v++) {
     const x = Q[v * 3], y = Q[v * 3 + 1], z = Q[v * 3 + 2], sct = sect(x, z);
     const h = Math.max(hem[sct], hem[(sct + 1) % NS], hem[(sct + NS - 1) % NS]); // the shortest neighbour
-    if (!(y > h - 0.015)) continue;
+    if (!(y > h - 0.045)) continue; // from a little below the hem: the hem itself flares when the body bends
     let rs = Infinity; for (const dk of [0, -1, 1]) for (const ds of [0, 1, NS - 1]) { const t = rad.get(((sct + ds) % NS) * 1000 + Math.floor(y / BAND) + dk); if (t !== undefined && t < rs) rs = t; }
     if (rs === Infinity) continue;
     const d = Math.hypot(x - cx, z - cz), want = rs - gap;
-    const t = Math.min(1, (y - (h - 0.015)) / 0.03); // ease in over the hem
+    const t = Math.min(1, (y - (h - 0.045)) / 0.04); // ease in over the hem
     if (d > want) { const nd = d + (want - d) * t, f = nd / d; Q[v * 3] = cx + (x - cx) * f; Q[v * 3 + 2] = cz + (z - cz) * f; moved++; }
     if (y > h - 0.01) { // under the top: move with it
       let best = Infinity, bi = -1; for (let r = 0; r < no; r++) { const ex = O[r * 3] - Q[v * 3], ey = O[r * 3 + 1] - y, ez = O[r * 3 + 2] - Q[v * 3 + 2], dd = ex * ex + ey * ey + ez * ez; if (dd < best) { best = dd; bi = r; } }

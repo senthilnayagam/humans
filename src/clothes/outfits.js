@@ -18,6 +18,20 @@ export const OUTFITS = {
   girl: { top: 'none', topColor: '#e2a33c', bottom: 'dress', bottomColor: '#e0a039', shoes: 'sneakers', shoeColor: '#f6f2ec', stripe: false, skirtLength: 0.5 },
 };
 
+// which body parts the MakeHuman clothes in `wear` cover (by catalogue slot)
+function mhWorn(body, wear) {
+  const assets = body.mh?.A?.meta?.assets || [], out = { legs: false, chest: false, skirt: false };
+  for (const n of wear || []) {
+    const e = assets.find((a) => a.cat === 'clothes' && (a.name === n || a.label === n));
+    if (!e) continue;
+    if (e.slot === 'suit') out.legs = out.chest = true;
+    if (e.slot === 'dress') { out.legs = out.chest = true; out.skirt = true; }
+    if (e.slot === 'top') out.chest = true;
+    if (e.slot === 'bottom') { out.legs = true; if (/skirt/.test(e.name)) out.skirt = true; }
+  }
+  return out;
+}
+
 export function applyOutfit(ch, outfit, user) {
   // remove old
   for (const g of ch.garments) { ch.body.mesh.remove(g); g.geometry.dispose(); }
@@ -26,10 +40,13 @@ export function applyOutfit(ch, outfit, user) {
   const add = (type, opts) => { const g = makeGarment(ch, type, opts); if (g) { ch.body.mesh.add(g); ch.garments.push(g); } return g; };
   const o = outfit;
   const fem = ch.P.female > 0.5 && ch.P.mature > 0.5;
-  // underwear for modesty when top/bottom are absent
+  // underwear for modesty when top/bottom are absent — but not under MakeHuman clothes that
+  // already cover that part: tight trousers and tops showed the white briefs/bra through them
   const topT = TOPS[o.top], botT = BOTTOMS[o.bottom];
-  if (!botT || botT === 'skirt' || botT === 'dress') add('briefs', { color: '#ece6dc' });
-  if (!topT && botT !== 'dress' && fem) add('bra', { color: '#ece6dc' });
+  const worn = ch.body.isMH ? mhWorn(ch.body, o.wear) : { legs: false, chest: false, skirt: false };
+  const under = worn.skirt ? '#2e2a2a' : '#ece6dc'; // under a MakeHuman skirt or dress: dark, not white
+  if ((!botT || botT === 'skirt' || botT === 'dress') && (!worn.legs || worn.skirt)) add('briefs', { color: under });
+  if (!topT && botT !== 'dress' && fem && !worn.chest) add('bra', { color: under });
   if (topT) add(topT, { color: o.topColor, stripe: o.stripe ? { color: o.stripeColor || '#f2f0ea', freq: 18 } : null });
   if (botT === 'skirt') {
     add('waistband', { color: o.bottomColor });
