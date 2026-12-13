@@ -2,7 +2,9 @@
 
 **Live demo:** https://senthilnayagam.github.io/humans/
 
-![screenshot](screenshot.png)
+![Characters from the motion library: talking, hip hop, fist pump, seated clapping, seated laugh and salsa](docs/humans.jpg)
+
+*Random characters from the character factory in MakeHuman clothes, playing clips from the motion library (frames from `node tools/motion-reel.mjs --render`).*
 
 Male, female and kids, skinned to a Mixamo-named skeleton, wearing Western casual clothes, with
 cloth, ragdoll, jiggle and world physics. By default the bodies are the **MakeHuman base mesh**
