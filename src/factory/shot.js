@@ -8,9 +8,10 @@
 //   frameAt(t) advance the world on a fixed 1/60 s clock to time t and return the rendered frame (CLI)
 import * as THREE from 'three';
 import { CROWDS } from './crowd.js';
+import { SHOT_VERSION, validateShot, dispatchCrowdAction } from './shotLogic.js';
+export { SHOT_VERSION };
 const CROWD_KINDS = Object.keys(CROWDS);
 
-export const SHOT_VERSION = 1;
 export const CAMERA_PATHS = { flythrough: 'Flythrough: skim in low, pass over, fly on', 'fly-by': 'Fly-by: sweep past, turning to keep it in view', orbit: 'Orbit: a full circle around', 'half orbit': 'Half orbit: 180° around', 'spiral down': 'Spiral down: from bird\'s-eye to eye level', 'dolly in': 'Dolly in: push towards the subject', 'dolly out': 'Dolly out: pull back to reveal', 'crane up': 'Crane up: rise high, keep it framed', tracking: 'Tracking: side-on, moving with it', pan: 'Pan: stay put, sweep across' };
 export const RESOLUTIONS = { '1280×720': [1280, 720], '1920×1080': [1920, 1080], '2560×1440': [2560, 1440], '3840×2160': [3840, 2160], '1080×1920 (vertical)': [1080, 1920], '1080×1080': [1080, 1080] };
 
@@ -60,47 +61,62 @@ export class Shot {
 
   // ---------------------------------------------------------------- apply (rebuild)
   async apply(cfg, { onStatus } = {}) {
-    // check it really is a shot before clearing anything
-    const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
-    if (!isObj(cfg) || !Number.isInteger(cfg.version) || cfg.version < 1) throw new Error('not a shot file (no "version"): nothing was changed');
-    if (cfg.version > SHOT_VERSION) throw new Error(`shot file version ${cfg.version} is newer than this app (${SHOT_VERSION}): nothing was changed`);
-    if (!isObj(cfg.render) || !isObj(cfg.camera) || !Array.isArray(cfg.camera.marks ?? []) || !Array.isArray(cfg.characters ?? [])) throw new Error('not a shot file (needs render, camera and characters): nothing was changed');
-    if (cfg.crowd && !CROWD_KINDS.includes(cfg.crowd.kind)) throw new Error(`unknown crowd kind "${cfg.crowd.kind}": nothing was changed`);
+    // 1. check the whole file before touching anything
+    const errs = validateShot(cfg, { crowdKinds: CROWD_KINDS });
+    if (errs.length) throw new Error(`not a valid shot file, nothing was changed — ${errs.slice(0, 4).join('; ')}${errs.length > 4 ? ` (+${errs.length - 4} more)` : ''}`);
     const { settings, factory } = this.app;
     const say = (s) => { (onStatus || this.app.setStatus)?.(s); };
     this.stop();
-    this.name = String(cfg.name || this.name).replace(/[^\w.-]+/g, '_').slice(0, 64) || 'shot';
-    Object.assign(this.render, cfg.render || {});
+    // 2. build the new characters next to the old ones; the old stage stays until this succeeds
+    const prev = { layout: settings.layout, anim: settings.anim, scene: factory.player.scene, crowd: factory.crowd.active ? { kind: factory.crowd.kind, opts: { ...factory.crowd.opts } } : null };
     if (cfg.stage?.layout) settings.layout = cfg.stage.layout;
     if (cfg.stage?.anim) settings.anim = cfg.stage.anim;
-    say('shot: clearing the stage…');
-    factory.player.stop(); factory.crowd.clear();
-    await this.app.clearChars();
     // skipped entries (imported GLBs) are dropped, so camera marks that ride with a character are
     // renumbered to the rebuilt list
     const all = cfg.characters || [], list = all.filter((c) => !c.skipped);
     const renum = new Map(); all.forEach((c, i) => { if (!c.skipped) renum.set(i, renum.size); });
-    for (let i = 0; i < list.length; i++) {
-      say(`shot: building character ${i + 1}/${list.length}…`);
-      const c = unpack(list[i]);
-      const ch = await this.app.spawnChar(c, i);
-      if (c.position) {
-        ch.placeAt(c.position[0], c.position[1], THREE.MathUtils.degToRad(c.heading || 0));
-        if (c.path) ch.path = c.path;
-        ch.setState(c.state || 'idle');
-        ch.loco.gesture = c.gesture || null;
-        if (c.act) ch.setAct(c.act);
+    const built = []; let crowdTouched = false;
+    try {
+      for (let i = 0; i < list.length; i++) {
+        say(`shot: building character ${i + 1}/${list.length}…`);
+        const c = unpack(list[i]);
+        const ch = await this.app.spawnChar(c, i);
+        built.push(ch);
+        if (c.position) {
+          ch.placeAt(c.position[0], c.position[1], THREE.MathUtils.degToRad(c.heading || 0));
+          if (c.path) ch.path = c.path;
+          ch.setState(c.state || 'idle');
+          ch.loco.gesture = c.gesture || null;
+          if (c.act) ch.setAct(c.act);
+        }
+        await ch.dressed;
+        if (ch.body.face) { if (c.expression) ch.body.face.setExpression(c.expression); ch.body.face.talk = c.talk || 0; }
       }
-      await ch.dressed;
-      if (ch.body.face) { if (c.expression) ch.body.face.setExpression(c.expression); ch.body.face.talk = c.talk || 0; }
+      if (cfg.crowd) {
+        say('shot: building the crowd…');
+        crowdTouched = true;
+        await factory.crowd.create(cfg.crowd.kind, { count: cfg.crowd.count, mix: cfg.crowd.mix, seed: cfg.crowd.seed, uniform: cfg.crowd.uniform || undefined });
+      }
+    } catch (e) {
+      // 3a. failed: throw away what was built and put the old stage back as it was
+      for (const ch of built) ch.dispose();
+      settings.layout = prev.layout; settings.anim = prev.anim;
+      if (crowdTouched) {
+        if (prev.crowd) await factory.crowd.create(prev.crowd.kind, { count: prev.crowd.opts.n, mix: prev.crowd.opts.mix, seed: prev.crowd.opts.seed, uniform: prev.crowd.opts.uniform }).catch(() => {});
+        else factory.crowd.clear();
+      }
+      throw new Error(`shot not loaded (${e.message}); the previous stage was kept`);
     }
+    // 3b. succeeded: swap the new stage in
+    factory.player.stop();
+    if (!cfg.crowd) factory.crowd.clear();
+    await this.app.replaceChars(built);
     if (!list.some((c) => c.position)) this.app.relayout();
-    if (cfg.crowd) {
-      say('shot: building the crowd…');
-      await factory.crowd.create(cfg.crowd.kind, { count: cfg.crowd.count, mix: cfg.crowd.mix, seed: cfg.crowd.seed, uniform: cfg.crowd.uniform || undefined });
-    }
+    this.name = String(cfg.name || this.name).replace(/[^\w.-]+/g, '_').slice(0, 64) || 'shot';
+    Object.assign(this.render, cfg.render || {});
     if (cfg.scene) factory.player.load(renumberScene(cfg.scene, renum));
     else factory.player.scene = null; // a shot without a timeline must not keep playing the last one
+    void prev.scene;
     this.marks = (cfg.camera?.marks || []).map((m) => ({ move: 'ease', ...m, name: String(m.name ?? ''), follow: typeof m.follow === 'number' ? (renum.has(m.follow) ? renum.get(m.follow) : null) : m.follow === 'crowd' ? 'crowd' : null }));
     this.events = (cfg.events || []).map((e) => ({ ...e }));
     this.view = cfg.camera?.view && Array.isArray(cfg.camera.view.pos) ? cfg.camera.view : null;
@@ -252,9 +268,7 @@ export class Shot {
     this.events.forEach((e, i) => {
       if (this.fired.has(i) || e.t > this.t) return;
       this.fired.add(i);
-      const a = e.crowd;
-      if (a === 'goal') crowd.goal(); else if (a === 'up') crowd.stand(true); else if (a === 'down') crowd.stand(false);
-      else if (a === 'go') crowd.go(); else if (a === 'halt') crowd.halt(true); else if (a === 'fwd') crowd.halt(false);
+      dispatchCrowdAction(crowd, e.crowd);
     });
   }
   // live preview (from the render loop; the world itself is stepped by the app)

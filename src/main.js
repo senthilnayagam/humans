@@ -407,9 +407,11 @@ window.__factory = factory;
 const shot = new Shot({
   chars, camera, controls, settings, factory, setStatus, canvas: renderer.domElement,
   clearChars: async () => { for (const c of chars.splice(0)) c.dispose(); selected = null; updateHelpers(); },
+  // a shot loaded successfully: the old characters go, the newly built ones (not yet in `chars`) take over
+  replaceChars: async (list) => { for (const c of chars.splice(0, chars.length, ...list)) c.dispose(); select(chars[0] || null); updateHelpers(); },
   spawnChar: async (c, i) => {
     const prevBody = settings.body; settings.body = c.body || 'realistic';
-    try { const ch = await spawn(c.preset || c.user?.preset, c.user || {}, c.outfit || null, i, true); chars.push(ch); ch.springs.strength = settings.springs; ch.obstacles = pw.clothWorld.boxes; ch.others = chars; ch.onHit = onHit; return ch; }
+    try { const ch = await spawn(c.preset || c.user?.preset, c.user || {}, c.outfit || null, i, true); ch.springs.strength = settings.springs; ch.obstacles = pw.clothWorld.boxes; ch.others = chars; ch.onHit = onHit; return ch; }
     finally { settings.body = prevBody; }
   },
   relayout: () => relayout(),

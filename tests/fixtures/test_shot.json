@@ -1,0 +1,298 @@
+{
+ "version": 1,
+ "name": "test_shot",
+ "created": "2026-12-12T18:05:22.117Z",
+ "render": {
+  "width": 640,
+  "height": 360,
+  "fps": 12,
+  "duration": 3.5,
+  "preroll": 0.5,
+  "quality": "fine",
+  "format": "mp4"
+ },
+ "stage": {
+  "layout": "stroll",
+  "anim": "mocap",
+  "quality": "normal"
+ },
+ "characters": [
+  {
+   "body": "realistic",
+   "preset": "male",
+   "user": {
+    "age": 30,
+    "sex": 1,
+    "height": 1.72,
+    "fat": 0.35,
+    "muscle": 0.5,
+    "breast": 0,
+    "hips": 0.5,
+    "shoulders": 0.55,
+    "belly": 0.3,
+    "skin": 0.55,
+    "hair": "short",
+    "hairColor": "#1b1410",
+    "seed": 11,
+    "preset": "male"
+   },
+   "outfit": {
+    "top": "tee",
+    "topColor": "#2f5d8a",
+    "bottom": "jeans",
+    "bottomColor": "#2b3f66",
+    "shoes": "sneakers",
+    "shoeColor": "#e8e4dc",
+    "stripe": false
+   },
+   "position": [
+    0.09231,
+    1.07317
+   ],
+   "heading": -69.79508,
+   "path": {
+    "type": "circle",
+    "center": {
+     "v3": [
+      0,
+      0,
+      0
+     ]
+    },
+    "radius": 1.05,
+    "dir": 1
+   },
+   "state": "walk",
+   "gesture": null,
+   "act": null,
+   "expression": "neutral",
+   "talk": 0
+  },
+  {
+   "body": "realistic",
+   "preset": "female",
+   "user": {
+    "age": 28,
+    "sex": 0,
+    "height": 1.6,
+    "fat": 0.4,
+    "muscle": 0.3,
+    "breast": 0.5,
+    "hips": 0.6,
+    "shoulders": 0.45,
+    "belly": 0.2,
+    "skin": 0.45,
+    "hair": "ponytail",
+    "hairColor": "#160f0b",
+    "seed": 23,
+    "preset": "female"
+   },
+   "outfit": {
+    "top": "tank",
+    "topColor": "#d9c9b0",
+    "bottom": "skirt",
+    "bottomColor": "#8c2f3f",
+    "shoes": "sneakers",
+    "shoeColor": "#f2efe9",
+    "stripe": false,
+    "skirtLength": 0.55
+   },
+   "position": [
+    1.2144,
+    1.7779
+   ],
+   "heading": 116.06428,
+   "path": {
+    "type": "circle",
+    "center": {
+     "v3": [
+      0,
+      0,
+      0
+     ]
+    },
+    "radius": 1.63,
+    "dir": -1
+   },
+   "state": "walk",
+   "gesture": null,
+   "act": null,
+   "expression": "neutral",
+   "talk": 0
+  },
+  {
+   "body": "realistic",
+   "preset": "boy",
+   "user": {
+    "age": 8,
+    "sex": 1,
+    "height": 1.27,
+    "fat": 0.35,
+    "muscle": 0.2,
+    "breast": 0,
+    "hips": 0.5,
+    "shoulders": 0.5,
+    "belly": 0.35,
+    "skin": 0.5,
+    "hair": "short",
+    "hairColor": "#120d0a",
+    "seed": 37,
+    "preset": "boy"
+   },
+   "outfit": {
+    "top": "tee",
+    "topColor": "#d24b32",
+    "bottom": "shorts",
+    "bottomColor": "#3c4a3a",
+    "shoes": "sneakers",
+    "shoeColor": "#2d6fd0",
+    "stripe": true,
+    "stripeColor": "#f4f1ea"
+   },
+   "position": [
+    -0.66548,
+    -1.76156
+   ],
+   "heading": 111.74256,
+   "path": {
+    "type": "circle",
+    "center": {
+     "v3": [
+      0,
+      0,
+      0
+     ]
+    },
+    "radius": 2.21,
+    "dir": 1
+   },
+   "state": "jog",
+   "gesture": null,
+   "act": null,
+   "expression": "neutral",
+   "talk": 0
+  },
+  {
+   "body": "realistic",
+   "preset": "girl",
+   "user": {
+    "age": 7,
+    "sex": 0,
+    "height": 1.21,
+    "fat": 0.35,
+    "muscle": 0.2,
+    "breast": 0,
+    "hips": 0.5,
+    "shoulders": 0.5,
+    "belly": 0.35,
+    "skin": 0.4,
+    "hair": "long",
+    "hairColor": "#140e0a",
+    "seed": 41,
+    "preset": "girl"
+   },
+   "outfit": {
+    "top": "none",
+    "topColor": "#e2a33c",
+    "bottom": "dress",
+    "bottomColor": "#e0a039",
+    "shoes": "sneakers",
+    "shoeColor": "#f6f2ec",
+    "stripe": false,
+    "skirtLength": 0.5
+   },
+   "position": [
+    -0.22834,
+    -2.84547
+   ],
+   "heading": -88.67311,
+   "path": {
+    "type": "circle",
+    "center": {
+     "v3": [
+      0,
+      0,
+      0
+     ]
+    },
+    "radius": 2.79,
+    "dir": -1
+   },
+   "state": "walk",
+   "gesture": null,
+   "act": null,
+   "expression": "neutral",
+   "talk": 0
+  }
+ ],
+ "crowd": {
+  "kind": "stadium",
+  "count": 8,
+  "mix": "mixed",
+  "seed": 7,
+  "uniform": null
+ },
+ "scene": null,
+ "camera": {
+  "fov": 35,
+  "marks": [
+   {
+    "t": 0,
+    "name": "mark 1",
+    "pos": [
+     0,
+     1.6,
+     6
+    ],
+    "target": [
+     0,
+     1,
+     0
+    ],
+    "fov": 35,
+    "move": "ease",
+    "follow": null
+   },
+   {
+    "t": 1.5,
+    "name": "mark 2",
+    "pos": [
+     2.908,
+     2.2,
+     1.927
+    ],
+    "target": [
+     -0.092,
+     1,
+     -1.073
+    ],
+    "fov": 35,
+    "move": "ease",
+    "follow": 0
+   },
+   {
+    "t": 2.5,
+    "name": "mark 3",
+    "pos": [
+     2,
+     3,
+     17
+    ],
+    "target": [
+     0,
+     1.2,
+     25
+    ],
+    "fov": 35,
+    "move": "cut",
+    "follow": null
+   }
+  ]
+ },
+ "events": [
+  {
+   "t": 2.6,
+   "crowd": "goal"
+  }
+ ]
+}
