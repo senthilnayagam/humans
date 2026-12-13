@@ -1,5 +1,6 @@
 // Pure shot logic (no three.js, no DOM), shared by the app and the regression tests:
 //   validateShot(cfg)        every problem in a shot file, checked before anything is touched
+//   renumberScene(...)       actor references after skipped (imported GLB) characters are dropped
 //   dispatchCrowdAction      the crowd action names used in shot files
 export const SHOT_VERSION = 1;
 export const SIM_HZ = 60;
@@ -98,6 +99,34 @@ export function validateShot(cfg, { crowdKinds = null } = {}) {
     }
   }
   return errs;
+}
+
+// Actor references in a scene timeline (actor `who`, event `look`, camera `to: 'actor:N'`) after
+// the characters at the indexes missing from `renum` were dropped. `renum` maps old index -> new
+// index for the characters that were kept; `total` is how many there were originally. References
+// to dropped characters are removed (actors), cleared (gaze) or replaced by a fixed target
+// (camera); everything else is renumbered.
+export function renumberScene(scene, renum, total) {
+  if (!scene || !renum) return scene;
+  const dropped = (total ?? renum.size) > renum.size;
+  const moved = [...renum].some(([a, b]) => a !== b);
+  if (!dropped && !moved) return scene;
+  const map = (i) => (renum.has(i) ? renum.get(i) : null);
+  const sc = JSON.parse(JSON.stringify(scene));
+  sc.actors = (sc.actors || []).filter((a) => typeof a.who !== 'number' || map(a.who) !== null).map((a) => ({
+    ...a, who: typeof a.who === 'number' ? map(a.who) : a.who,
+    events: (a.events || []).map((e) => {
+      if (typeof e.look !== 'number') return e;
+      const n = map(e.look); const { look, ...rest } = e; void look;
+      return n === null ? rest : { ...e, look: n };
+    }),
+  }));
+  if (Array.isArray(sc.camera)) sc.camera = sc.camera.map((c) => {
+    if (typeof c.to !== 'string' || !c.to.startsWith('actor:')) return c;
+    const n = map(+c.to.slice(6));
+    return n === null ? { ...c, to: [0, 1, 0] } : { ...c, to: 'actor:' + n };
+  });
+  return sc;
 }
 
 export function dispatchCrowdAction(crowd, a) {

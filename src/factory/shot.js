@@ -8,7 +8,7 @@
 //   frameAt(t) advance the world on a fixed 1/60 s clock to time t and return the rendered frame (CLI)
 import * as THREE from 'three';
 import { CROWDS } from './crowd.js';
-import { SHOT_VERSION, validateShot, dispatchCrowdAction } from './shotLogic.js';
+import { SHOT_VERSION, validateShot, renumberScene, dispatchCrowdAction } from './shotLogic.js';
 export { SHOT_VERSION };
 const CROWD_KINDS = Object.keys(CROWDS);
 
@@ -114,7 +114,7 @@ export class Shot {
     if (!list.some((c) => c.position)) this.app.relayout();
     this.name = String(cfg.name || this.name).replace(/[^\w.-]+/g, '_').slice(0, 64) || 'shot';
     Object.assign(this.render, cfg.render || {});
-    if (cfg.scene) factory.player.load(renumberScene(cfg.scene, renum));
+    if (cfg.scene) factory.player.load(renumberScene(cfg.scene, renum, all.length));
     else factory.player.scene = null; // a shot without a timeline must not keep playing the last one
     void prev.scene;
     this.marks = (cfg.camera?.marks || []).map((m) => ({ move: 'ease', ...m, name: String(m.name ?? ''), follow: typeof m.follow === 'number' ? (renum.has(m.follow) ? renum.get(m.follow) : null) : m.follow === 'crowd' ? 'crowd' : null }));
@@ -299,17 +299,4 @@ export class Shot {
 export function download(name, text, type = 'application/json') {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
-
-// actor references in a scene timeline (who, look, camera 'actor:N') follow the rebuilt character list
-function renumberScene(scene, renum) {
-  if (!renum || [...renum].every(([a, b]) => a === b)) return scene;
-  const map = (i) => (renum.has(i) ? renum.get(i) : null);
-  const sc = JSON.parse(JSON.stringify(scene));
-  sc.actors = (sc.actors || []).filter((a) => typeof a.who !== 'number' || map(a.who) !== null).map((a) => ({
-    ...a, who: typeof a.who === 'number' ? map(a.who) : a.who,
-    events: (a.events || []).map((e) => (typeof e.look === 'number' ? { ...e, look: map(e.look) ?? undefined } : e)),
-  }));
-  sc.camera = (sc.camera || []).map((c) => (typeof c.to === 'string' && c.to.startsWith('actor:') ? (map(+c.to.slice(6)) === null ? { ...c, to: [0, 1, 0] } : { ...c, to: 'actor:' + map(+c.to.slice(6)) }) : c));
-  return sc;
 }
