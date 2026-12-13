@@ -226,15 +226,21 @@ export function snapshotRestPose(ch) {
   try {
     ch.group.position.set(0, 0, 0); ch.group.rotation.set(0, 0, 0);
     rig.apply(ident, new THREE.Vector3());
+    // bones outside the rig (moving-hair chains, eyes) and face shapes back to rest as well, so the
+    // file opens in its bind pose with a neutral face, not mid-swing or mid-expression
+    for (const b of ch.body.hairDyn?.bones || []) b.quaternion.identity();
+    for (const b of Object.values(ch.body.eyeBones || {})) if (b?.isBone) b.quaternion.identity(); // eye rest is identity (FaceRig.applyBones)
     ch.group.updateMatrixWorld(true);
     snap = SkeletonUtils.clone(ch.group);
   } finally {
     for (const [bn, q] of savedAlign) rig.align.set(bn, q);
     ch.group.position.copy(pos); ch.group.rotation.set(0, rot, 0);
+    ch.body.hairDyn?.reset();
     ch.update(0);
   }
   snap.traverse((o) => {
     o.userData = {}; // no runtime data in GLB extras
+    if (o.morphTargetInfluences) o.morphTargetInfluences.fill(0);
     // export the full body, not the copy with faces hidden under clothes
     if (o.isSkinnedMesh && o.name === 'Body' && ch._fullIndex) {
       o.geometry = o.geometry.clone();

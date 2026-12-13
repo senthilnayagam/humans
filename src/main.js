@@ -9,7 +9,7 @@ import { Character, separateCharacters } from './character/character.js';
 import { PhysicsWorld } from './physics/world.js';
 import { OUTFITS, TOPS, BOTTOMS, SHOES, HAIR } from './clothes/outfits.js';
 import { loadGLB, setupImported, exportGLB, GLB_SIZES } from './io/glb.js';
-import { buildMHBody, loadMHAssets } from './body/mhbody.js';
+import { buildMHBody } from './body/mhbody.js';
 import { loadClips } from './anim/mocap.js';
 import { EXPRESSIONS } from './face/arkit.js';
 import { FaceCapture, FaceTrack } from './face/capture.js';
@@ -41,7 +41,7 @@ const settings = { anim: q.get('anim') === 'procedural' ? 'procedural' : 'mocap'
 function onHit(ch, ball, bone) {
   const v = ball.velocity;
   ch.goRagdoll(new THREE.Vector3(v.x, v.y, v.z).multiplyScalar(ball.mass * 0.9), bone);
-  setTimeout(() => ch.recover(), 3500 + Math.random() * 1500);
+  setTimeout(() => { if (!ch.disposed) ch.recover(); }, 3500 + Math.random() * 1500);
 }
 
 async function spawn(preset, user = {}, outfit = null, slot = chars.length, attach = true, opts = {}) {
@@ -75,7 +75,7 @@ async function spawn(preset, user = {}, outfit = null, slot = chars.length, atta
 function layoutChar(ch, i, n) {
   if (settings.layout === 'scene') return; // a factory scene places the characters
   if (settings.layout === 'lineup') {
-    ch.path = { type: 'still' }; ch.placeAt((i - (n - 1) / 2) * 0.95, 0, 0, 0); ch.setState(ch.state || 'idle');
+    ch.path = { type: 'still' }; ch.placeAt((i - (n - 1) / 2) * 0.95, 0, 0); ch.setState(ch.state || 'idle');
   } else {
     const radius = 1.05 + (i % 4) * 0.58 + Math.floor(i / 4) * 0.29; // fits inside the clear area; avoidance handles the rest
     const a = i * 1.7;
@@ -325,7 +325,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   pw.throwBall(from, ray.ray.direction, settings.ballSpeed);
 });
 window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === 'r' && selected) fAct.controllers[1].object.rag();
   if (e.key === 'g' && selected) selected.recover();
 });
@@ -381,8 +381,8 @@ window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, 
 async function spawnFromSpec(preset, user, outfit, replace) {
   const prevBody = settings.body; settings.body = 'realistic';
   const old = replace ? selected : null;
-  const ch = await spawn(preset, user, outfit, old ? chars.indexOf(old) : chars.length, !old);
-  settings.body = prevBody;
+  let ch;
+  try { ch = await spawn(preset, user, outfit, old ? chars.indexOf(old) : chars.length, !old); } finally { settings.body = prevBody; }
   if (old && chars.includes(old)) {
     ch.attach(scene, pw); ch.springs.strength = settings.springs;
     chars[chars.indexOf(old)] = ch; ch.group.position.copy(old.group.position); ch.heading = old.heading; ch.path = old.path; ch.setState(old.state || 'idle');
@@ -409,7 +409,7 @@ const shot = new Shot({
   clearChars: async () => { for (const c of chars.splice(0)) c.dispose(); selected = null; updateHelpers(); },
   spawnChar: async (c, i) => {
     const prevBody = settings.body; settings.body = c.body || 'realistic';
-    try { const ch = await spawn(c.preset || c.user?.preset, c.user || {}, c.outfit || null, i, true); chars.push(ch); ch.springs.strength = settings.springs; return ch; }
+    try { const ch = await spawn(c.preset || c.user?.preset, c.user || {}, c.outfit || null, i, true); chars.push(ch); ch.springs.strength = settings.springs; ch.obstacles = pw.clothWorld.boxes; ch.others = chars; ch.onHit = onHit; return ch; }
     finally { settings.body = prevBody; }
   },
   relayout: () => relayout(),

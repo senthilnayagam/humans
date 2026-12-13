@@ -62,14 +62,17 @@ export class Shot {
     const { settings, factory } = this.app;
     const say = (s) => { (onStatus || this.app.setStatus)?.(s); };
     this.stop();
-    this.name = cfg.name || this.name;
+    this.name = String(cfg.name || this.name).replace(/[^\w.-]+/g, '_').slice(0, 64) || 'shot';
     Object.assign(this.render, cfg.render || {});
     if (cfg.stage?.layout) settings.layout = cfg.stage.layout;
     if (cfg.stage?.anim) settings.anim = cfg.stage.anim;
     say('shot: clearing the stage…');
     factory.player.stop(); factory.crowd.clear();
     await this.app.clearChars();
-    const list = (cfg.characters || []).filter((c) => !c.skipped);
+    // skipped entries (imported GLBs) are dropped, so camera marks that ride with a character are
+    // renumbered to the rebuilt list
+    const all = cfg.characters || [], list = all.filter((c) => !c.skipped);
+    const renum = new Map(); all.forEach((c, i) => { if (!c.skipped) renum.set(i, renum.size); });
     for (let i = 0; i < list.length; i++) {
       say(`shot: building character ${i + 1}/${list.length}…`);
       const c = unpack(list[i]);
@@ -90,7 +93,7 @@ export class Shot {
       await factory.crowd.create(cfg.crowd.kind, { count: cfg.crowd.count, mix: cfg.crowd.mix, seed: cfg.crowd.seed, uniform: cfg.crowd.uniform || undefined });
     }
     if (cfg.scene) factory.player.load(cfg.scene);
-    this.marks = (cfg.camera?.marks || []).map((m) => ({ move: 'ease', ...m }));
+    this.marks = (cfg.camera?.marks || []).map((m) => ({ move: 'ease', ...m, name: String(m.name ?? ''), follow: typeof m.follow === 'number' ? (renum.has(m.follow) ? renum.get(m.follow) : null) : m.follow === 'crowd' ? 'crowd' : null }));
     this.events = (cfg.events || []).map((e) => ({ ...e }));
     this.t = 0; this.fired = new Set();
     this._cameraNow(0);

@@ -10,7 +10,7 @@ import { clothesCatalog, MH_HAIR } from '../body/mhbody.js';
 import { HAIR } from '../clothes/outfits.js';
 import { defaultHeight } from '../body/params.js';
 import { Crowd, CROWDS, MIXES } from './crowd.js';
-import { RESOLUTIONS, CAMERA_PATHS, download } from './shot.js';
+import { RESOLUTIONS, CAMERA_PATHS } from './shot.js';
 
 const css = `
 #fx{position:fixed;left:10px;top:52px;width:360px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:rgba(24,24,28,.94);color:#e9e7e2;font:12px/1.4 system-ui,sans-serif;border-radius:8px;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.3)}
@@ -38,6 +38,8 @@ export function mountFactory(app) {
   clothesCatalog().then((c) => { catalog = c; if (tab === 'cost' || tab === 'build') render(); });
   let tab = 'build', lastSpec = null, lastScene = null;
   const status = (t) => app.setStatus(t);
+  // text from files, Claude answers or typed names goes into HTML strings below: escape it
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const thumbUrl = (name) => `${import.meta.env.BASE_URL}mh/assets/clothes-${name}-thumb.jpg`;
   const download = (obj, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' })); a.download = name; a.click(); };
   const upload = (cb) => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => cb(JSON.parse(await i.files[0].text())); i.click(); };
@@ -134,7 +136,7 @@ export function mountFactory(app) {
         <div class="grid2">${sel('gender', Object.keys(OPT.gender), 'Gender')}${sel('age', OPT.age, 'Age')}${sel('look', Object.keys(LOOKS), 'Look')}${sel('build', Object.keys(OPT.build), 'Build')}
         ${sel('height', Object.keys(OPT.height), 'Height')}${sel('expression', Object.keys(EXPRESSIONS), 'Expression')}</div>
         ${picker('skin', 'Skin')}${picker('hair', 'Hair')}${picker('hairColor', 'Hair colour')}${picker('eyes', 'Eyes')}
-        <label>Name <input type="text" data-k="name" value="${bs.name}" placeholder="optional" style="flex:1"></label>
+        <label>Name <input type="text" data-k="name" value="${esc(bs.name)}" placeholder="optional" style="flex:1"></label>
         <div class="slot"><h4>Costume</h4>${COST_SLOTS.filter((s) => slots[s]).map((s) => picker('w:' + s, s, `<input type="color" data-t="${s}" value="${bs.tints[s] || '#ffffff'}" title="tint (white keeps the texture colours)">`)).join('')}</div>
         <div class="row"><button class="b" id="fxBAdd">＋ Build new</button><button class="g" id="fxBRep">⟳ Replace selected</button><button class="g" id="fxBRnd">🎲 Random</button><button class="g" id="fxBJson">→ JSON</button></div>`;
       body.querySelectorAll('[data-k]').forEach((i) => i.onchange = () => { const k = i.dataset.k; bs[k] = k === 'age' ? +i.value : i.value; if (k === 'gender') { for (const [sl, n] of Object.entries(bs.wear)) { const c = catalog.find((x) => x.name === n); if (c && !fits(c)) delete bs.wear[sl]; } render(); } });
@@ -168,13 +170,13 @@ export function mountFactory(app) {
       body.innerHTML = `<div class="note">Describe a character: age, look, build, hair, clothes, mood.${store.key ? ' Claude writes the spec.' : ' No API key set: a simple offline parser is used (set a key under ⚙ for Claude).'}</div>
         <textarea id="fxText" rows="4" placeholder="65-year-old Tamil fisherman, thin, grey stubble, white shirt and lungi, tired"></textarea>
         <div class="row"><button class="b" id="fxAdd">＋ Generate new</button><button class="g" id="fxRep">⟳ Replace selected</button></div>
-        <div class="note">Spec (edit and rebuild, or save for later):</div><textarea class="json" id="fxSpec">${lastSpec ? JSON.stringify(lastSpec, null, 1) : ''}</textarea>
+        <div class="note">Spec (edit and rebuild, or save for later):</div><textarea class="json" id="fxSpec">${lastSpec ? esc(JSON.stringify(lastSpec, null, 1)) : ''}</textarea>
         <div class="row"><button class="g" id="fxBuild">Build from JSON</button><button class="g" id="fxSave">⬇ Save</button><button class="g" id="fxLoad">⬆ Load</button></div>
         <div class="note">Looks: ${Object.keys(LOOKS).join(', ')}. Eyes: ${EYES.join(', ')}.</div>`;
       const go = async (replace) => { try { const spec = await characterFromText(body.querySelector('#fxText').value); await build(spec, replace); } catch (e) { status('factory: ' + e.message); } };
       body.querySelector('#fxAdd').onclick = () => go(false);
       body.querySelector('#fxRep').onclick = () => go(true);
-      body.querySelector('#fxBuild').onclick = () => { try { build(JSON.parse(body.querySelector('#fxSpec').value), true); } catch (e) { status('spec: ' + e.message); } };
+      body.querySelector('#fxBuild').onclick = async () => { try { await build(JSON.parse(body.querySelector('#fxSpec').value), true); } catch (e) { status('spec: ' + e.message); } };
       body.querySelector('#fxSave').onclick = () => lastSpec && download(lastSpec, (lastSpec.name || 'character').replace(/\W+/g, '_') + '.json');
       body.querySelector('#fxLoad').onclick = () => upload((s) => build(s, false));
     } else if (tab === 'cost') {
@@ -202,29 +204,29 @@ export function mountFactory(app) {
     } else if (tab === 'shot') {
       const sh = api.shot; if (!sh) { body.innerHTML = '<div class="note">loading…</div>'; return; }
       const R = sh.render, resKey = Object.keys(RESOLUTIONS).find((k) => RESOLUTIONS[k][0] === R.width && RESOLUTIONS[k][1] === R.height) || '1920×1080';
-      const followOpts = [['', 'fixed'], ...app.chars.map((c, i) => [String(i), `rides with ${c.user.name || c.user.preset || 'char ' + (i + 1)}`]), ...(crowd.active ? [['crowd', 'rides with the crowd']] : [])];
+      const followOpts = [['', 'fixed'], ...app.chars.map((c, i) => [String(i), `rides with ${esc(c.user.name || c.user.preset || 'char ' + (i + 1))}`]), ...(crowd.active ? [['crowd', 'rides with the crowd']] : [])];
       const fsel = (v, attrs) => `<select ${attrs}>${followOpts.map(([k, l]) => `<option value="${k}" ${String(v ?? '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
       const msel = (v, attrs) => `<select ${attrs}>${[['ease', 'ease'], ['linear', 'glide'], ['cut', 'cut']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
       const crowdActs = crowd.active ? ({ crossing: [['go', 'cross now']], march: [['halt', 'halt'], ['fwd', 'forward']], walk: [['halt', 'stop'], ['fwd', 'walk']], school: [['halt', 'stop'], ['fwd', 'walk']], stadium: [['goal', 'goal!'], ['up', 'everyone up'], ['down', 'sit down']] }[crowd.kind] || []) : [];
       body.innerHTML = `<div class="note">A shot is the characters, the crowd, the scene timeline and a camera track. Mark camera views at times, preview, then export the JSON and render it from the command line.</div>
-        <div class="grid2"><label>Name <input type="text" data-r="name" value="${sh.name}" style="width:96px"></label>
+        <div class="grid2"><label>Name <input type="text" data-r="name" value="${esc(sh.name)}" style="width:96px"></label>
         <label>Size <select data-r="res">${(RESOLUTIONS[resKey][0] === R.width && RESOLUTIONS[resKey][1] === R.height ? '' : `<option selected>${R.width}×${R.height}</option>`) + Object.keys(RESOLUTIONS).map((k) => `<option ${k === resKey && RESOLUTIONS[k][0] === R.width && RESOLUTIONS[k][1] === R.height ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
         <label>FPS <select data-r="fps">${[...new Set([24, 25, 30, 60, R.fps])].sort((a, b) => a - b).map((f) => `<option ${f === R.fps ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
         <label>Seconds <input type="number" data-r="duration" min="1" max="600" step="0.5" value="${R.duration}" style="width:64px"></label></div>
         <label>Time <input type="range" id="fxShT" min="0" max="${R.duration}" step="0.05" value="${Math.min(sh.t, R.duration)}" style="flex:1"><b id="fxShTv">${sh.t.toFixed(2)}s</b></label>
         <div class="slot"><h4>Camera marks</h4>
-          ${sh.marks.length ? sh.marks.map((m, i) => `<div class="mk" data-i="${i}"><input type="number" step="0.1" min="0" value="${m.t}" data-m="t" title="time (s)"><input type="text" value="${m.name}" data-m="name">${msel(m.move, 'data-m="move" title="how the camera gets here from the previous mark"')}${fsel(m.follow, 'data-m="follow"')}<button class="g" data-mk="go" title="look through it">👁</button><button class="g" data-mk="set" title="replace with the current view">⟲</button><button class="g" data-mk="del">✕</button></div>`).join('') : '<div class="note">No marks yet: frame a view with the mouse, set the time, and add it.</div>'}
+          ${sh.marks.length ? sh.marks.map((m, i) => `<div class="mk" data-i="${i}"><input type="number" step="0.1" min="0" value="${m.t}" data-m="t" title="time (s)"><input type="text" value="${esc(m.name)}" data-m="name">${msel(m.move, 'data-m="move" title="how the camera gets here from the previous mark"')}${fsel(m.follow, 'data-m="follow"')}<button class="g" data-mk="go" title="look through it">👁</button><button class="g" data-mk="set" title="replace with the current view">⟲</button><button class="g" data-mk="del">✕</button></div>`).join('') : '<div class="note">No marks yet: frame a view with the mouse, set the time, and add it.</div>'}
           <div class="row">${fsel('', 'id="fxShF"')}${msel('ease', 'id="fxShM"')}<button class="b" id="fxShAdd">＋ Mark this view at ${sh.t.toFixed(1)}s</button></div></div>
         <div class="slot"><h4>Camera path</h4>
           <label>Move <select id="fxCpK">${Object.entries(CAMERA_PATHS).map(([k, l]) => `<option value="${k}" ${k === cp.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label>Around <select id="fxCpS">${[['stage', 'everyone (fixed)'], ...app.chars.map((c, i) => [String(i), c.user.name || c.user.preset || 'char ' + (i + 1)]), ...(crowd.active ? [['crowd', 'the crowd']] : [])].map(([k, l]) => `<option value="${k}" ${String(cp.subject) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>Around <select id="fxCpS">${[['stage', 'everyone (fixed)'], ...app.chars.map((c, i) => [String(i), esc(c.user.name || c.user.preset || 'char ' + (i + 1))]), ...(crowd.active ? [['crowd', 'the crowd']] : [])].map(([k, l]) => `<option value="${k}" ${String(cp.subject) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <div class="row"><label>For <input type="number" id="fxCpD" min="1" max="120" step="0.5" value="${cp.dur}" style="width:52px">s from ${sh.t.toFixed(1)}s</label><label><input type="checkbox" id="fxCpR" ${cp.replace ? 'checked' : ''}> replace marks</label></div>
           <div class="row"><button class="b" id="fxCpGo">🎥 Make camera path</button><button class="g" id="fxCpPrev" title="generate and play it">▶ Try it</button></div></div>
-        ${crowdActs.length || sh.events.length ? `<div class="slot"><h4>Crowd actions</h4>${sh.events.map((e, i) => `<div class="mk" data-e="${i}"><input type="number" step="0.1" min="0" value="${e.t}" data-ev="t">${e.crowd}<button class="g" data-evdel="${i}">✕</button></div>`).join('')}
+        ${crowdActs.length || sh.events.length ? `<div class="slot"><h4>Crowd actions</h4>${sh.events.map((e, i) => `<div class="mk" data-e="${i}"><input type="number" step="0.1" min="0" value="${+e.t || 0}" data-ev="t">${esc(e.crowd)}<button class="g" data-evdel="${i}">✕</button></div>`).join('')}
           ${crowdActs.length ? `<div class="row"><select id="fxShA">${crowdActs.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="g" id="fxShAddA">＋ at ${sh.t.toFixed(1)}s</button></div>` : ''}</div>` : ''}
         <div class="row"><button class="b" id="fxShPlay">${sh.playing ? '■ Stop' : '▶ Preview'}</button><button class="g" id="fxShRe" title="rebuild everything from the shot, exactly as the command line will, then play">⟲ Rebuild & play</button></div>
         <div class="row"><button class="g" id="fxShExp">⬇ Export shot JSON</button><button class="g" id="fxShImpB">⬆ Import shot JSON</button><input type="file" id="fxShImp" accept=".json,application/json" hidden></div>
-        <div class="note">Render on your machine (in the project folder):<br><code>node tools/render.mjs ${sh.name}.json</code><br>→ <code>renders/${sh.name}.mp4</code>, ${R.width}×${R.height}, ${R.fps} fps, ${R.duration}s. Options: <code>--png</code> <code>--frames</code> <code>--headed</code> <code>--from 2 --to 5</code>.</div>`;
+        <div class="note">Render on your machine (in the project folder):<br><code>node tools/render.mjs ${esc(sh.name)}.json</code><br>→ <code>renders/${esc(sh.name)}.mp4</code>, ${R.width}×${R.height}, ${R.fps} fps, ${R.duration}s. Options: <code>--png</code> <code>--frames</code> <code>--headed</code> <code>--from 2 --to 5</code>.</div>`;
       const T = body.querySelector('#fxShT');
       T.oninput = () => { sh.stop(); sh.t = +T.value; body.querySelector('#fxShTv').textContent = sh.t.toFixed(2) + 's'; sh._cameraNow(sh.t); body.querySelector('#fxShAdd').textContent = `＋ Mark this view at ${sh.t.toFixed(1)}s`; };
       T.onchange = () => render();
@@ -260,7 +262,7 @@ export function mountFactory(app) {
       body.querySelector('#fxShAddA')?.addEventListener('click', () => { sh.events.push({ t: +sh.t.toFixed(2), crowd: body.querySelector('#fxShA').value }); sh.events.sort((a, b) => a.t - b.t); render(); });
       body.querySelector('#fxShPlay').onclick = () => { if (sh.playing) sh.stop(); else sh.start(); render(); watchPlay(); };
       body.querySelector('#fxShRe').onclick = async () => { const cfg = sh.export(); try { await sh.apply(cfg); sh.start(); } catch (e) { status('shot: ' + e.message); console.error(e); } render(); watchPlay(); };
-      body.querySelector('#fxShExp').onclick = () => { download(sh.name + '.json', JSON.stringify(sh.export(), null, 1)); status(`shot exported: ${sh.name}.json — put it in the project folder and run node tools/render.mjs ${sh.name}.json`); };
+      body.querySelector('#fxShExp').onclick = () => { download(sh.export(), sh.name + '.json'); status(`shot exported: ${sh.name}.json — put it in the project folder and run node tools/render.mjs ${sh.name}.json`); };
       body.querySelector('#fxShImpB').onclick = () => body.querySelector('#fxShImp').click();
       body.querySelector('#fxShImp').onchange = async (ev) => { const f = ev.target.files[0]; if (!f) return; try { await sh.apply(JSON.parse(await f.text())); } catch (e) { status('shot: ' + e.message); console.error(e); } render(); };
     } else if (tab === 'crowd') {
@@ -312,7 +314,7 @@ export function mountFactory(app) {
       body.querySelectorAll('[data-e]').forEach((b) => b.onclick = () => app.selected()?.body.face?.setExpression(b.dataset.e));
     } else {
       body.innerHTML = `<div class="note">Claude API key (stored only in this browser's localStorage; sent only to api.anthropic.com). Without one, the offline parsers are used.</div>
-        <label>key <input type="password" id="fxKey" value="${store.key}" style="flex:1"></label><label>model <input type="text" id="fxModel" value="${store.model}" style="flex:1"></label>
+        <label>key <input type="password" id="fxKey" value="${esc(store.key)}" style="flex:1"></label><label>model <input type="text" id="fxModel" value="${esc(store.model)}" style="flex:1"></label>
         <div class="row"><button class="b" id="fxKeySave">Save</button><button class="g" id="fxKeyClear">Clear key</button></div>`;
       body.querySelector('#fxKeySave').onclick = () => { store.key = body.querySelector('#fxKey').value.trim(); store.model = body.querySelector('#fxModel').value.trim() || 'claude-sonnet-5-5'; localStorage.setItem('fx.key', store.key); localStorage.setItem('fx.model', store.model); status('factory: settings saved'); };
       body.querySelector('#fxKeyClear').onclick = () => { store.key = ''; localStorage.removeItem('fx.key'); render(); };

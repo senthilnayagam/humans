@@ -521,21 +521,6 @@ export async function clothesHideMask(body) {
 }
 
 // ---------------------------------------------------------------- layering
-// Proxy vertices within `erode` rings of a garment's open edges (hems, cuffs, collar).
-function edgeRings(P, erode) {
-  const nv = P.entry.nv, nb = Array.from({ length: nv }, () => []), edges = new Map();
-  const I = P.index, src = P.src;
-  for (let f = 0; f < I.length; f += 3) for (let k = 0; k < 3; k++) {
-    const a = src[I[f + k]], b = src[I[f + (k + 1) % 3]]; if (a === b) continue;
-    const key = a < b ? a * 65536 + b : b * 65536 + a; edges.set(key, (edges.get(key) || 0) + 1);
-    nb[a].push(b); nb[b].push(a);
-  }
-  let ring = new Set();
-  for (const [key, c] of edges) if (c === 1) { ring.add(Math.floor(key / 65536)); ring.add(key % 65536); }
-  const edge = new Uint8Array(nv);
-  for (let r = 0; r < erode && ring.size; r++) { const next = new Set(); for (const v of ring) { if (edge[v]) continue; edge[v] = 1; for (const u of nb[v]) if (!edge[u]) next.add(u); } ring = next; }
-  return edge;
-}
 // Tuck the inner garment (trousers under an untucked top) beneath the outer one, in the fitted
 // bind pose. MakeHuman fits every garment at the same depth, and baggy low-poly trousers bulge
 // straight through a shirt. Around the body's vertical axis, per angle sector: below the top's
