@@ -29,6 +29,7 @@ export async function loadGLB(arrayBuffer, { height = null, flip = false } = {})
   if (miss.length) throw new Error(`rig is missing required bones: ${miss.join(', ')} (found ${found.length} recognised bones)`);
   // node transforms may hold an animated pose: snap every skeleton to its bind pose
   root.updateMatrixWorld(true);
+  dequantizeSkins(skinned, main);
   for (const m of skinned) m.skeleton.pose();
   root.updateMatrixWorld(true);
 
@@ -55,6 +56,49 @@ export async function loadGLB(arrayBuffer, { height = null, flip = false } = {})
   const P = resolve({ age: 30, sex: 0.5, height: H, fat: 0.4, muscle: 0.4, breast: 0.3, hips: 0.5, shoulders: 0.5, belly: 0.3 });
   const body = { mesh: container, skeleton, bones: skeleton.bones, main, extras: skinned.slice(1), isGLB: true };
   return { body, P, H };
+}
+
+// Quantised GLBs (our Web size, gltfpack) store each skinned mesh in its own integer units and keep
+// the way back (D: scale + offset) in that skin's inverse bind matrices. Skins that share bones then
+// disagree about the bind pose, so skeleton.pose() can't satisfy them all. Bake D into float
+// positions and take it out of the inverse bind matrices, so every skin has the same bind pose.
+function dequantizeSkins(skinned, main) {
+  const bySkel = new Map();
+  for (const m of skinned) { if (!bySkel.has(m.skeleton)) bySkel.set(m.skeleton, []); bySkel.get(m.skeleton).push(m); }
+  const isQuantized = (skel) => bySkel.get(skel).some((m) => !(m.geometry.attributes.position.array instanceof Float32Array));
+  // The size comes from the file's own pose: its skinning matrices take stored units to world units.
+  // (The offset doesn't matter for the first skin: loadGLB puts the body on the ground, centred.)
+  const sizeOf = (skel) => {
+    const scale = (m) => Math.cbrt(Math.abs(m.determinant())), M = new THREE.Matrix4();
+    const s = skel.bones.map((b, i) => scale(M.multiplyMatrices(b.matrixWorld, skel.boneInverses[i]))).sort((x, y) => x - y);
+    let top = skel.bones[0]; while (top.parent?.isBone) top = top.parent;
+    return s[s.length >> 1] / (top.parent ? scale(top.parent.matrixWorld) : 1); // pose() is relative to the armature
+  };
+  const bind = new Map(); // bone -> inverse bind matrix without D
+  const done = new Set(), v = new THREE.Vector3();
+  for (const skel of new Set([main.skeleton, ...bySkel.keys()])) {
+    if (isQuantized(skel)) {
+      const shared = skel.bones.findIndex((b) => bind.has(b));
+      const D = new THREE.Matrix4();
+      if (shared >= 0) D.copy(bind.get(skel.bones[shared])).invert().multiply(skel.boneInverses[shared]);
+      else D.makeScale(...Array(3).fill(sizeOf(skel)));
+      const inv = D.clone().invert(), linear = new THREE.Matrix3().setFromMatrix4(D);
+      const bake = (attr, fn) => {
+        const out = new Float32Array(attr.count * 3);
+        for (let i = 0; i < attr.count; i++) fn(v.fromBufferAttribute(attr, i)).toArray(out, i * 3);
+        return new THREE.BufferAttribute(out, 3);
+      };
+      for (const { geometry: g } of bySkel.get(skel)) {
+        if (done.has(g)) continue; done.add(g);
+        g.setAttribute('position', bake(g.attributes.position, (p) => p.applyMatrix4(D)));
+        const morphs = g.morphAttributes.position; // offsets when relative: scaled, not moved
+        if (morphs) g.morphAttributes.position = morphs.map((a) => bake(a, (p) => (g.morphTargetsRelative ? p.applyMatrix3(linear) : p.applyMatrix4(D))));
+        g.boundingBox = g.boundingSphere = null;
+      }
+      skel.boneInverses = skel.boneInverses.map((m) => m.clone().multiply(inv));
+    }
+    skel.bones.forEach((b, i) => { if (!bind.has(b)) bind.set(b, skel.boneInverses[i]); });
+  }
 }
 
 // After the Character exists: alignment to the canonical A-pose, a body source
