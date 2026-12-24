@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Characters</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;height:100vh;display:grid;grid-template-columns:236px minmax(0,1fr) 380px;background:#dfe3e6;color:#22282d;font:15px/1.45 "Helvetica Neue",Arial,sans-serif}
+  button,select,input{font:inherit;color:inherit}
+  button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #1f5673;outline-offset:2px}
+  nav{overflow:auto;padding:16px 10px;border-right:1px solid #c3cacf}
+  nav input{width:100%;padding:7px 10px;border:1px solid #b9c1c7;border-radius:6px;background:#f3f5f6;margin-bottom:10px}
+  nav h2{font-size:13px;font-weight:500;color:#56616a;margin:12px 8px 4px;overflow-wrap:anywhere}
+  nav button{display:flex;align-items:center;gap:10px;width:100%;padding:5px 8px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}
+  nav button:hover{background:#d2d8dc} nav button[aria-current=true]{background:#1f5673;color:#fff}
+  nav i{flex:none;width:44px;height:44px;border-radius:5px;background:#cfd6da 0 0/343% auto no-repeat}
+  main{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0} main.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} main:not(.pair) #photo{display:none}
+  #photo{position:relative;overflow:hidden;background:#c9d0d5;border-right:1px solid #c3cacf} #photo img{position:absolute;max-width:none} #photo span,#stage>#tag{position:absolute;left:12px;bottom:10px;background:rgba(243,245,246,.88);padding:2px 8px;border-radius:4px;font-size:14px} #stage{position:relative;min-width:0;min-height:0}
+  .mid{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;height:100vh} header{padding:14px 20px 10px;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between}
+  #score{display:flex;align-items:center;gap:12px;text-align:right} #score b{font-size:30px;line-height:1;white-space:nowrap} #score small{font-size:16px;font-weight:400;color:#56616a} #score span{color:#56616a;font-size:14px;max-width:250px;text-align:left} nav em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums}
+  main canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab} main canvas:active{cursor:grabbing}
+  h1{margin:0;font-size:26px;line-height:1.2}
+  #say{color:#56616a}
+  #bar{padding:12px 20px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+  .seg{display:flex;border:1px solid #aab4bb;border-radius:6px;overflow:hidden;background:#f3f5f6} .seg button{border:0;background:none;padding:6px 12px;cursor:pointer} .seg button[aria-pressed=true]{background:#1f5673;color:#fff}
+  select{padding:6px 8px;border:1px solid #aab4bb;border-radius:6px;background:#f3f5f6} label{display:flex;gap:6px;align-items:center}
+  aside{overflow:auto;padding:16px;border-left:1px solid #c3cacf} aside figure{margin:0 0 16px} aside figure button{display:block;width:100%;padding:0;border:1px solid #c3cacf;border-radius:4px;overflow:hidden;background:none;cursor:zoom-in} aside img{display:block;width:100%} figcaption{color:#56616a;font-size:14px;margin-top:4px}
+  aside a{color:#1f5673;display:block;overflow-wrap:anywhere} #files{margin-bottom:16px}
+  dialog{width:96vw;height:94vh;max-width:none;max-height:none;border:0;border-radius:8px;padding:0;background:#dfe3e6} dialog::backdrop{background:rgba(20,26,30,.7)}
+  dialog div{height:100%;overflow:auto;display:grid} dialog img{margin:auto;max-width:100%;max-height:94vh;cursor:zoom-in} dialog.big img{max-width:none;max-height:none;cursor:zoom-out} dialog button{position:absolute;right:14px;top:12px;padding:6px 12px;border:1px solid #aab4bb;border-radius:6px;background:#f3f5f6;cursor:pointer}
+  @media(max-width:1000px){body{height:auto;grid-template-columns:200px minmax(0,1fr)} nav{max-height:80vh} .mid{height:80vh} aside{grid-column:1/-1;border-left:0;border-top:1px solid #c3cacf;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-content:start}}
+  @media(max-width:600px){body{grid-template-columns:minmax(0,1fr)} nav{max-height:30vh;border-right:0}}
+</style>
+</head>
+<body>
+<nav aria-label="Characters"><input id="find" type="search" placeholder="Find a character" aria-label="Find a character"><div id="list"></div></nav>
+<div class="mid"><header><div><h1 id="name"></h1><div id="say" role="status">Loading…</div></div><div id="score"></div></header>
+  <main id="main" class="pair"><div id="photo"><img alt=""><span>Source picture</span></div><div id="stage"><canvas id="view" aria-label="3D model: drag to turn, scroll to zoom"></canvas></div></main>
+  <div id="bar">
+    <label><input type="checkbox" id="pair" checked> Source picture</label>
+    <div class="seg" id="part"><button data-v="body">Body</button><button data-v="face">Head file</button></div>
+    <div class="seg" id="angle"><button data-v="photo">As in picture</button><button data-v="full">Whole</button><button data-v="close">Close-up</button><button data-v="back">Back</button></div>
+    <label>Expression <select id="expr"></select></label><label><input type="checkbox" id="spin"> Turn slowly</label>
+  </div></div>
+<aside aria-label="Files and sheets"><div id="files"></div><div id="sheets" style="display:contents"></div></aside>
+<dialog id="zoom"><div><img alt=""></div><button>Close</button></dialog>
+<script type="module" src="/tools/characters/viewer.js"></script>
+</body></html>

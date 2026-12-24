@@ -15,17 +15,20 @@ import { makeGNMSkinMaterial, makeGNMEyeMaterial } from '../materials/gnmskin.js
 // u.gnm: { seed, variety, legs, <face slider>: -1..1 }
 export const GNM_FACE = { faceWidth: 'face width', jawWidth: 'jaw width', jawLength: 'jaw length', chin: 'chin', cheeks: 'cheeks', noseWidth: 'nose width', noseLength: 'nose length', noseSize: 'nose size',
   mouthWidth: 'mouth width', lips: 'lips', eyeSize: 'eye size', eyeSpacing: 'eye spacing', browHeight: 'brow height', browRidge: 'brow ridge' };
-export const GNM_DEFAULTS = { seed: 1, variety: 0.6, legs: 0, ...Object.fromEntries(Object.keys(GNM_FACE).map((k) => [k, 0])) };
+// photo: the face found by src/face/photofit.js (coefficients from the body part on) or null; likeness: how strongly it applies
+export const GNM_DEFAULTS = { seed: 1, variety: 0.6, legs: 0, photo: null, likeness: 1, ...Object.fromEntries(Object.keys(GNM_FACE).map((k) => [k, 0])) };
 
 let assets = null;
+// files are stored gzipped, unless the server already undid that (Content-Encoding)
+export async function gunzip(raw) {
+  const h = new Uint8Array(raw, 0, 2);
+  return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
+}
 export function loadGNMAssets(base = import.meta.env.BASE_URL) {
   if (assets) return assets;
   assets = (async () => {
     const get = async (f) => { const r = await fetch(base + 'gnm/' + f); if (!r.ok) throw new Error(`GNM body: ${f} did not load (${r.status})`); return r; };
-    const bin = async (f) => { // gzipped, unless the server already undid that (Content-Encoding)
-      const raw = await (await get(f)).arrayBuffer(), h = new Uint8Array(raw, 0, 2);
-      return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
-    };
+    const bin = async (f) => gunzip(await (await get(f)).arrayBuffer());
     const [meta, buf, fit, MH] = await Promise.all([get('body.json').then((r) => r.json()), bin('body.bin'), bin('mhfit.bin'), loadMHAssets(base)]);
     const A = { meta };
     for (const [k, s] of Object.entries(meta.sections)) { const T = { float32: Float32Array, uint8: Uint8Array, uint16: Uint16Array }[s.type]; A[k] = new T(buf, s.offset, s.bytes / T.BYTES_PER_ELEMENT); }
@@ -76,11 +79,12 @@ export function gnmCoefficients(meta, u) {
   add('muscle', ((u.muscle ?? 0.4) - 0.4) * 1.5);
   if (fem > 0) add('bust', ((u.breast ?? 0.5) - 0.5) * 1.8 * fem);
   add('belly', ((u.belly ?? 0.25) - 0.25) * 1.4); add('hips', ((u.hips ?? 0.5) - 0.5) * 1.6); add('shoulders', ((u.shoulders ?? 0.5) - 0.5) * 2);
+  if (g.photo) { const [s, n] = meta.parts.face; for (let i = 0; i < n; i++) c[s + i] = g.photo[s - meta.parts.body[0] + i] * g.likeness; } // instead of the typical face for the sex
   add('legs', g.legs); for (const k of Object.keys(GNM_FACE)) add(k, g[k]);
   // individual variation: a random person, less so in build (the sliders set that) than in the face
   const R = rng(Math.imul((g.seed | 0) + 1, 2654435761)); for (let i = 0; i < 8; i++) R();
   const normal = () => Math.sqrt(-2 * Math.log(1 - R() * 0.999999)) * Math.cos(2 * Math.PI * R());
-  for (const [p, amt] of [['skel', 0.35], ['body', 0.35], ['face', 1]]) { const [s, n] = meta.parts[p]; for (let i = 0; i < n; i++) { const r = clamp(normal(), -2.5, 2.5) * amt * g.variety; if (!(p === 'body' && i === 0)) c[s + i] += r; } }
+  for (const [p, amt] of [['skel', 0.35], ['body', 0.35], ['face', g.photo ? 0 : 1]]) { const [s, n] = meta.parts[p]; for (let i = 0; i < n; i++) { const r = clamp(normal(), -2.5, 2.5) * amt * g.variety; if (!(p === 'body' && i === 0)) c[s + i] += r; } }
   return c;
 }
 function shapeBody(A, u) {
@@ -95,7 +99,8 @@ function shapeBody(A, u) {
     }
   };
   const span = () => { let a = Infinity, b = -Infinity; for (let i = 1; i < L; i += 3) { if (pos[i] < a) a = pos[i]; if (pos[i] > b) b = pos[i]; } return [a, b]; };
-  apply(gnmCoefficients(meta, u));
+  const c0 = gnmCoefficients(meta, u); apply(c0);
+  if (u.gnm?.photo) keepFace(A, pos, joints, c0, u.gnm);
   // tall and short people are not scaled copies: reach the height along GNM's stature direction
   // within the adult range, and scale only for the rest
   seatTeeth(A, pos);
@@ -105,6 +110,18 @@ function shapeBody(A, u) {
   const s = u.height / (hi - lo), cx = joints[0], cz = joints[2]; // feet on the ground, centred on the hips
   for (const a of [pos, joints]) for (let i = 0; i < a.length; i += 3) { a[i] = (a[i] - cx) * s; a[i + 1] = (a[i + 1] - lo) * s; a[i + 2] = (a[i + 2] - cz) * s; }
   return { pos, joints, s };
+}
+
+// Part of a face (fuller or leaner, more or less masculine) is in GNM's body components, which the
+// body sliders set. A photo's face keeps its own: the difference is added to the head and fades out
+// down the neck, measured from the neck so that the head stays on it.
+function keepFace(A, pos, joints, c, g) {
+  const { meta } = A, L = meta.nV * 3, [b0, n] = meta.parts.body, D = new Float32Array(L), DJ = new Float32Array(joints.length), T = A.base;
+  for (let k = 0; k < n; k++) { const w = g.photo[k] * (g.likeness ?? 1) - c[b0 + k], s = w * meta.step, o = (b0 + k) * L; for (let i = 0; i < L; i++) if (T[i - i % 3 + 1] > 1.36) D[i] += s * A.basis[o + i]; for (let i = 0; i < DJ.length; i++) DJ[i] += w * A.jointBasis[(b0 + k) * DJ.length + i]; }
+  const m = [0, 0, 0]; let q = 0; for (let v = 0; v < meta.nV; v++) if (A.region[v] === 0 && T[v * 3 + 1] > 1.41 && T[v * 3 + 1] < 1.45 && Math.abs(T[v * 3]) < 0.09) { q++; for (let k = 0; k < 3; k++) m[k] += D[v * 3 + k]; }
+  const mask = (y) => { const t = clamp((y - 1.39) / 0.08, 0, 1); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < L; i++) { const w = mask(T[i - i % 3 + 1]); if (w) pos[i] += w * (D[i] - m[i % 3] / q); }
+  for (let i = 0; i < DJ.length; i++) { const w = mask(A.joints[i - i % 3 + 1]); if (w) joints[i] += w * (DJ[i] - m[i % 3] / q); }
 }
 
 // The face components reshape the jaw but hardly the teeth, so on a receding or narrow jaw the gums
@@ -155,8 +172,29 @@ function geometry(s) {
   g.setIndex(new THREE.BufferAttribute(s.index, 1));
   return g;
 }
+// On some faces the closing lid would cut through the front of the eyeball: keep it just outside,
+// both closed and half way. d: the blink shape's offsets from `base`.
+function clearEyes(A, pos, centres, s) {
+  const BINS = 24, prof = centres.map((c, e) => { // how far the eyeball reaches, by angle from straight ahead
+    const r = new Float32Array(BINS + 1);
+    for (const v of A.eye.list) { const x = pos[v * 3] - c.x, y = pos[v * 3 + 1] - c.y, z = pos[v * 3 + 2] - c.z; if ((pos[v * 3] > 0 ? 0 : 1) !== e) continue; const l = Math.hypot(x, y, z), b = Math.min(BINS, Math.floor(Math.acos(clamp(z / l, -1, 1)) / 0.07)); for (let k = Math.max(0, b - 3); k <= Math.min(BINS, b + 3); k++) r[k] = Math.max(r[k], l); } // wide enough for a look to the side
+    return r;
+  });
+  return (base, d, src) => {
+    for (let i = 0; i < d.length; i += 3) {
+      if (A.region[src[i / 3]] !== 0) continue;               // not the lid's inside, which belongs against the eye
+      if (!d[i] && !d[i + 1] && !d[i + 2]) continue;
+      const e = base[i] > 0 ? 0 : 1, c = centres[e];
+      for (const t of [0.5, 1, 0.75]) {
+        const x = base[i] + t * d[i] - c.x, y = base[i + 1] + t * d[i + 1] - c.y, z = base[i + 2] + t * d[i + 2] - c.z, l = Math.hypot(x, y, z); if (z <= 0 || l > 0.03 * s) continue;
+        const b = Math.floor(Math.acos(z / l) / 0.07), need = (b <= BINS ? prof[e][b] : 0) + 0.0005 * s - l; if (need <= 0 || need > 0.006 * s) continue;
+        d[i] += x / l * need / t; d[i + 1] += y / l * need / t; d[i + 2] += z / l * need / t;
+      }
+    }
+  };
+}
 // 52 morph targets on render vertices; src[i] = the GNM vertex behind render vertex i
-function addShapes(g, A, src, scale) {
+function addShapes(g, A, src, scale, lids) {
   const n = src.length, base = g.attributes.position.array, idx = g.index.array, first = new Int32Array(A.meta.nV).fill(-1), next = new Int32Array(n);
   for (let i = 0; i < n; i++) { next[i] = first[src[i]]; first[src[i]] = i; }
   // normals are summed over the vertices behind the render vertices, so UV seams don't show
@@ -167,6 +205,7 @@ function addShapes(g, A, src, scale) {
   for (const name of ARKIT) {
     const s = byName.get(name), d = new Float32Array(n * 3); let any = false;
     for (let j = s.start; j < s.start + s.n; j++) for (let i = first[A.shapeIndex[j]]; i >= 0; i = next[i]) { any = true; for (let c = 0; c < 3; c++) d[i * 3 + c] = A.shapeDelta[j * 3 + c] * k; }
+    if (lids && name.startsWith('eyeBlink')) lids(base, d, src);
     const nd = new Float32Array(n * 3);
     if (any) {
       const P = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) P[i] = base[i] + d[i];
@@ -178,8 +217,9 @@ function addShapes(g, A, src, scale) {
 }
 
 export async function buildGNMBody(u) {
-  const A = await loadGNMAssets(), { meta } = A;
-  const [{ pos, joints, s }, skinMat] = [shapeBody(A, u), await makeGNMSkinMaterial(u)];
+  const A = await loadGNMAssets(), { meta } = A, ph = u.gnm?.photo;
+  if (ph && !(Array.isArray(ph) && ph.length === meta.K - meta.parts.body[0] && ph.every((x) => Number.isFinite(x) && Math.abs(x) <= 5))) throw new Error('the photo face in this file is damaged');
+  const [{ pos, joints, s }, skinMat] = [shapeBody(A, u), await makeGNMSkinMaterial(u, A)];
 
   // skeleton: identity rest rotations, like the other bodies
   const at = (i) => new THREE.Vector3().fromArray(joints, i * 3), byName = {}, bones = [];
@@ -201,7 +241,7 @@ export async function buildGNMBody(u) {
   const seen = new Int32Array(map.length).fill(-1), list = []; for (const r of headI) if (seen[r] < 0) { seen[r] = list.length; list.push(r); }
   const take = (a, k) => { const o = new a.constructor(list.length * k); list.forEach((r, i) => { for (let c = 0; c < k; c++) o[i * k + c] = a[r * k + c]; }); return o; };
   const headGeo = geometry({ position: take(surf.position, 3), normal: take(surf.normal, 3), uv: take(surf.uv, 2), skinIndex: take(surf.skinIndex, 4), skinWeight: take(surf.skinWeight, 4), index: new Uint32Array(headI.map((r) => seen[r])) });
-  addShapes(headGeo, A, list.map((r) => K.list[map[r]]), s);
+  addShapes(headGeo, A, list.map((r) => K.list[map[r]]), s, clearEyes(A, pos, [J('LeftEye'), J('RightEye')], s));
   surf.index = new Uint32Array(bodyI);
   const weld = { ...surf.weld, index: A.outer };
 

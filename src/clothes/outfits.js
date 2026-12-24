@@ -9,8 +9,9 @@ export const BOTTOMS = { none: null, jeans: 'jeans', chinos: 'trousers', shorts:
 export const SHOES = { barefoot: null, sneakers: 'sneakers', 'high-tops': 'hightops' };
 // realistic (MakeHuman) bodies have all of these as hair meshes; procedural bodies map the extra
 // styles to their nearest shell/cloth hair
-export const HAIR = ['none', 'buzz', 'short', 'crop', 'side', 'bob', 'long bob', 'ponytail', 'long', 'braid', 'afro'];
-const PROC_HAIR = { crop: 'short', side: 'short', bob: 'short', 'long bob': 'long', braid: 'ponytail', afro: 'short' };
+export const HAIR = ['none', 'buzz', 'short', 'crop', 'side', 'bob', 'long bob', 'ponytail', 'long', 'braid', 'afro',
+  'swept', 'parted', 'fringe', 'curls', 'waves', 'straight', 'long fringe', 'updo']; // these eight grow from the scalp (body/hairgrow.js)
+const PROC_HAIR = { crop: 'short', side: 'short', bob: 'short', 'long bob': 'long', braid: 'ponytail', afro: 'short', swept: 'short', parted: 'short', fringe: 'short', curls: 'short', waves: 'long', straight: 'long', 'long fringe': 'long', updo: 'ponytail' };
 
 export const OUTFITS = {
   male: { top: 'tee', topColor: '#2f5d8a', bottom: 'jeans', bottomColor: '#2b3f66', shoes: 'sneakers', shoeColor: '#e8e4dc', stripe: false },
@@ -61,7 +62,7 @@ export function applyOutfit(ch, outfit, user) {
   // hair
   const hc = user.hairColor || '#151010';
   if (ch.body.mh) { // MakeHuman hair and clothes fit both the MakeHuman and the GNM body
-    setMHHair(ch.body, user.hair || 'short', hc);
+    setMHHair(ch.body, user.hair || 'short', hc, user.hairline);
     hideCovered(ch);
     const outfitNow = ch.outfit = { ...o };
     // MakeHuman clothes (costume factory items), one per slot; hide the skin they cover
@@ -71,7 +72,7 @@ export function applyOutfit(ch, outfit, user) {
     const before = ch.dressed ? ch.dressed.catch(() => {}) : Promise.resolve();
     ch.dressed = before.then(async () => {
       if (stale()) return;
-      await wearClothes(ch.body, o.wear || [], { tints: o.tints || {} });
+      await wearClothes(ch.body, o.wear || [], { tints: o.tints || {}, dyes: o.dyes || {} });
       hideCovered(ch, undefined, await clothesHideMask(ch.body));
       if (stale()) return;
       // MakeHuman skirts and dresses hang on a simulated cloth tube from the hips down

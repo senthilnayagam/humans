@@ -169,13 +169,13 @@ const hC = fBody.add(edit, 'height', 0.85, 2.05, 0.01);
 fBody.add(edit, 'autoHeight').name('height from age');
 fBody.add(edit, 'fat', 0, 1, 0.01); fBody.add(edit, 'muscle', 0, 1, 0.01);
 fBody.add(edit, 'breast', 0, 1, 0.01); fBody.add(edit, 'hips', 0, 1, 0.01); fBody.add(edit, 'shoulders', 0, 1, 0.01); fBody.add(edit, 'belly', 0, 1, 0.01);
-fBody.add(edit, 'skin', 0, 1, 0.01).name('skin tone');
+fBody.add(edit, 'skin', 0, 1, 0.01).name('skin tone').onChange(() => { edit.skinHex = null; }); // the slider replaces an exact colour
 fBody.add(edit, 'hair', HAIR); fBody.addColor(edit, 'hairColor');
 // GNM only: the face, and the seed of everything the sliders don't set
 const gnmUI = { ...GNM_DEFAULTS };
 const fGnm = fBody.addFolder('GNM face and build');
 const gnmChanged = () => { if (selected?.body.isGNM) rebuildSelected(); };
-fGnm.add({ dice: () => { gnmUI.seed = 1 + Math.floor(Math.random() * 99999); fGnm.controllers.forEach((c) => c.updateDisplay()); gnmChanged(); } }, 'dice').name('🎲 New person');
+fGnm.add({ dice: () => { gnmUI.seed = 1 + Math.floor(Math.random() * 99999); gnmUI.photo = null; fGnm.controllers.forEach((c) => c.updateDisplay()); gnmChanged(); } }, 'dice').name('🎲 New person');
 fGnm.add(gnmUI, 'seed', 1, 99999, 1).name('person number').onFinishChange(gnmChanged);
 fGnm.add(gnmUI, 'variety', 0, 1.2, 0.01).name('individuality').onFinishChange(gnmChanged);
 fGnm.add(gnmUI, 'legs', -2, 2, 0.01).name('leg length').onFinishChange(gnmChanged);
@@ -240,8 +240,8 @@ fWorld.add({ clr: () => [...pw.balls].forEach((b) => pw.removeBall(b)) }, 'clr')
 fAct.open(); fBody.close(); fOut.close();
 
 function userFromEdit() {
-  const { age, sex, height, fat, muscle, breast, hips, shoulders, belly, skin, hair, hairColor } = edit;
-  return { age, sex, height, fat, muscle, breast, hips, shoulders, belly, skin, hair, hairColor, gnm: { ...gnmUI }, seed: Math.random() * 1e6 | 0 };
+  const { age, sex, height, fat, muscle, breast, hips, shoulders, belly, skin, skinHex, lipHex, brows, browShape, hairline, beard, eyes, hair, hairColor, name } = edit;
+  return { age, sex, height, fat, muscle, breast, hips, shoulders, belly, skin, skinHex, lipHex, brows, browShape, hairline, beard, eyes, hair, hairColor, name, gnm: { ...gnmUI }, seed: Math.random() * 1e6 | 0 };
 }
 function outfitFromEdit() {
   const { top, topColor, stripe, stripeColor, bottom, bottomColor, skirtLength, shoes, shoeColor } = edit;
@@ -252,7 +252,7 @@ function select(ch) {
   selected = ch;
   if (!ch) return;
   if (ch.source !== 'glb') {
-    Object.assign(edit, ch.user);
+    Object.assign(edit, { skinHex: null, lipHex: undefined, brows: undefined, browShape: undefined, hairline: undefined, beard: undefined, eyes: undefined, name: undefined }, ch.user);
     settings.body = ch.body.isGNM ? 'gnm' : ch.body.isMH ? 'realistic' : 'procedural';
     if (ch.user.gnm) Object.assign(gnmUI, GNM_DEFAULTS, ch.user.gnm);
   }
@@ -312,7 +312,7 @@ async function exportSelected() {
 const fileInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.glb,.gltf,.vrm' });
 fileInput.onchange = () => fileInput.files[0] && importFile(fileInput.files[0]);
 window.addEventListener('dragover', (e) => e.preventDefault());
-window.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) importFile(f); });
+window.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) (f.type.startsWith('image/') ? window.__factory.openPhoto(f) : importFile(f)); });
 async function importFile(file) {
   try {
     setStatus('importing ' + file.name + '…');
@@ -413,10 +413,10 @@ pw.onStep.push((h) => { for (const ch of chars) ch.stepPhysics(h, pw.clothWorld)
   setStatus(`${chars.length} characters — ${chars.reduce((a, c) => a + c.stats.tris, 0).toLocaleString()} body tris — cloth: ${drapeWorld ? `three-drape on WebGPU (${drapeWorld.precision})` : 'position-based (no WebGPU)'}`);
   window.__ready = true;
 })();
-window.__app = { chars, pw, settings, scene, camera, controls, spawn, relayout, clearance, freeSpot, select: (i) => select(chars[i]), importFile, rebuildSelected, removeSelected };
+window.__app = { chars, pw, settings, renderer, sun, scene, camera, controls, spawn, spawnFromSpec, relayout, clearance, freeSpot, select: (i) => select(chars[i]), importFile, rebuildSelected, removeSelected };
 // factories (character / costume / motion)
-async function spawnFromSpec(preset, user, outfit, replace) {
-  const prevBody = settings.body; settings.body = 'realistic';
+async function spawnFromSpec(preset, user, outfit, replace, bodyKind = 'realistic') {
+  const prevBody = settings.body; settings.body = bodyKind;
   const old = replace ? selected : null;
   let ch;
   try { ch = await spawn(preset, user, outfit, old ? chars.indexOf(old) : chars.length, !old); } finally { settings.body = prevBody; }

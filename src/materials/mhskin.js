@@ -116,6 +116,21 @@ export function makeProxyMaterial(cat, entry, opts = {}) {
   return new THREE.MeshPhysicalMaterial({ map, roughness: 0.5, sheen: 0.4, sheenColor: new THREE.Color(0.6, 0.2, 0.2) });
 }
 
+// Give a garment a colour of its own: its texture keeps only its light and dark (weave, folds; a bold print is softened), around
+// the colour asked for. A tint multiplies, so it can't lighten or recolour dark cloth; this can.
+export async function dyeClothes(mesh, hex) {
+  const map = mesh.material.map; if (!map || !/^#[0-9a-f]{6}$/i.test(hex)) return;
+  for (let t = 0; !(map.image?.complete && map.image.naturalWidth); t += 20) { if (t > 20000) throw new Error('a clothing texture did not load'); await new Promise((r) => setTimeout(r, 20)); }
+  const w = Math.min(1024, map.image.naturalWidth), h = Math.round(w * map.image.naturalHeight / map.image.naturalWidth), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(map.image, 0, 0, w, h); const im = g.getImageData(0, 0, w, h), d = im.data, lum = (i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2] + 4;
+  // the average over the parts of the picture the garment uses
+  const uv = mesh.geometry.attributes.uv; let sum = 0, sq = 0; for (let i = 0; i < uv.count; i++) { const x = Math.min(w - 1, Math.max(0, uv.getX(i) * w | 0)), y = Math.min(h - 1, Math.max(0, (map.flipY ? 1 - uv.getY(i) : uv.getY(i)) * h | 0)); const l = lum((y * w + x) * 4); sum += l; sq += l * l; }
+  const mean = sum / uv.count, even = Math.min(0.75, 0.13 * mean / (Math.sqrt(Math.max(0, sq / uv.count - mean * mean)) + 1e-6)), q = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+  for (let i = 0; i < d.length; i += 4) { const k = Math.min(1.7, 1 + even * (lum(i) / mean - 1)); for (let j = 0; j < 3; j++) d[i + j] = q[j] * k; }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = map.flipY; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = 4;
+  mesh.material.map = t; mesh.userData.dyed = true;
+}
+
 // ---------------------------------------------------------------- skin textures (MakeHuman CC0 skins)
 // Blends the age band(s) x ethnic mix of one sex into a canvas texture.
 const imgCache = new Map();

@@ -7,8 +7,10 @@
 // so garments, cloth, ragdoll and locomotion work on it unchanged.
 import * as THREE from 'three';
 import { makeHairDynamics } from './hairdyn.js';
+import { GROWN, isGrown, growHair } from './hairgrow.js';
+import { goodHairline } from '../face/browline.js';
 import { resolve, defaultHeight, clamp } from './params.js';
-import { makeMHSkinMaterial, makeMHEyeMaterial, makeProxyMaterial } from '../materials/mhskin.js';
+import { makeMHSkinMaterial, makeMHEyeMaterial, makeProxyMaterial, dyeClothes } from '../materials/mhskin.js';
 import { decodeFace, faceShapes, splitHead, proxyShapes, FaceRig } from '../face/face.js';
 
 let assets = null;
@@ -397,7 +399,7 @@ export function loadProxy(A, cat, name) {
 // Fit a proxy to the body and add it as a skinned mesh (replacing any proxy of the same kind).
 export async function attachProxy(body, cat, name, opts = {}) {
   const old = body.proxies[cat];
-  if (old) { old.removeFromParent(); old.geometry.dispose(); old.material.dispose?.(); body.extras = body.extras.filter((m) => m !== old); if (body.face) body.face.meshes = body.face.meshes.filter((m) => m !== old); delete body.proxies[cat]; }
+  if (old) { old.removeFromParent(); old.geometry.dispose(); if (old.userData.dyed) old.material.map?.dispose(); old.material.dispose?.(); body.extras = body.extras.filter((m) => m !== old); if (body.face) body.face.meshes = body.face.meshes.filter((m) => m !== old); delete body.proxies[cat]; }
   if (cat === 'hair' && body.hairDyn) { body.hairDyn.dispose(); body.hairDyn = null; }
   if (!name || name === 'none') return null;
   const { pos, remap, A } = body.mh;
@@ -466,9 +468,16 @@ export async function attachProxy(body, cat, name, opts = {}) {
 
 // MakeHuman hair styles by the app's hair names
 export const MH_HAIR = { buzz: 'short04', short: 'short02', crop: 'short03', side: 'short01', bob: 'bob02', 'long bob': 'bob01', long: 'long01', ponytail: 'ponytail01', braid: 'braid01', afro: 'afro01' };
-export function setMHHair(body, style, color) {
-  const name = MH_HAIR[style] || (style && style.startsWith('mh:') ? style.slice(3) : null);
-  return attachProxy(body, 'hair', name, { color });
+// all styles: MakeHuman's and the ones grown from the scalp (hairgrow.js)
+export const HAIR_STYLES = [...Object.keys(MH_HAIR), ...Object.keys(GROWN)];
+export const hairThumb = (style) => (MH_HAIR[style] ? `mh/assets/hair-${MH_HAIR[style]}-thumb.jpg` : isGrown(style) ? `hair/${style.replace(' ', '-')}.jpg` : null);
+// one change at a time: a style still loading would otherwise land on top of the next one
+export function setMHHair(body, style, color, hairline = null) {
+  const put = async () => {
+    if (isGrown(style)) { await attachProxy(body, 'hair', null); return growHair(body, style, { color, hairline: goodHairline(hairline) }); }
+    return attachProxy(body, 'hair', MH_HAIR[style] || (style && style.startsWith('mh:') ? style.slice(3) : null), { color });
+  };
+  return (body.hairJob = (body.hairJob || Promise.resolve()).catch(() => {}).then(put));
 }
 
 // ---------------------------------------------------------------- clothes (MakeHuman CC0 clothes packs)
@@ -484,6 +493,7 @@ export async function wearClothes(body, names, opts = {}) {
   for (const key of Object.keys(body.proxies)) if (key.startsWith('clothes-') && !want.has(key.slice(8))) await attachProxy(body, key, null);
   const tints = opts.tints || {};
   await Promise.all([...want.values()].map((e) => attachProxy(body, 'clothes-' + e.slot, e.name, { tint: tints[e.slot] || tints[e.name], zdepth: e.zdepth, assetCat: 'clothes' })));
+  await Promise.all([...want.values()].map((e) => { const c = (opts.dyes || {})[e.slot], m = body.proxies['clothes-' + e.slot]; return c && m ? dyeClothes(m, c) : null; }));
   body.hiddenBy = [...want.values()].map((e) => e.name);
   // shoes with soles or heels reach below the bare foot (which stands at y = 0): lift the body by that
   const shoes = body.proxies['clothes-shoes'];
@@ -500,6 +510,67 @@ export async function wearClothes(body, names, opts = {}) {
     tuckUnder(inner, outer);
     lift(outer, 0.005 * body.mh.height / 1.7);
   }
+  if (body.isGNM) layerClothes(body, ['shoes', ...(top && /tucked|bodice|camisole|tube/.test(top.userData.asset) ? ['top', 'bottom'] : ['bottom', 'top']), 'suit', 'dress']);
+}
+// The clothes were made on MakeHuman bodies; on a GNM body of the same proportions they dip into the
+// skin, and into each other, here and there. From the inside out, lift every garment clear of the body
+// and of what is worn under it: heights are measured above the nearest skin, so no garment needs a
+// clean surface. Only points that are too low move.
+function layerClothes(body, order) {
+  const { P, N } = body.weld, K = body.mh.height / 1.7, cell = 0.02 * K, key = (x, y, z) => (Math.floor(x / cell) + 512) * 1048576 + (Math.floor(y / cell) + 512) * 1024 + Math.floor(z / cell) + 512;
+  const put = (g, i, x, y, z) => { const k = key(x, y, z), l = g.get(k); if (l) l.push(i); else g.set(k, [i]); };
+  const near = (g, x, y, z, r, f) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) { const l = g.get(key(x + a * cell, y + b * cell, z + c * cell)); if (l) for (const i of l) f(i); } };
+  const skin = new Map(); for (let i = 0; i < P.length; i += 3) put(skin, i, P[i], P[i + 1], P[i + 2]);
+  const under = []; // garments already in place: { grid, V, H }
+  const n = [0, 0, 0];
+  const height = (x, y, z) => { // above the skin, along its normal (left in n); null when far from any skin
+    let best = Infinity, w = 0, h = 0; n[0] = n[1] = n[2] = 0;
+    for (let r = 1; r <= 2 && best === Infinity; r++) near(skin, x, y, z, r, (i) => { const d = (P[i] - x) ** 2 + (P[i + 1] - y) ** 2 + (P[i + 2] - z) ** 2; if (d < best) best = d; });
+    if (best === Infinity) return null;
+    const soft = best + (0.004 * K) ** 2;
+    near(skin, x, y, z, best < cell * cell ? 1 : 2, (i) => { const d = (P[i] - x) ** 2 + (P[i + 1] - y) ** 2 + (P[i + 2] - z) ** 2, q = Math.exp(-(d - best) / soft); if (q < 0.02) return; w += q; h += q * ((x - P[i]) * N[i] + (y - P[i + 1]) * N[i + 1] + (z - P[i + 2]) * N[i + 2]); for (let c = 0; c < 3; c++) n[c] += q * N[i + c]; });
+    const l = Math.hypot(...n) || 1; for (let c = 0; c < 3; c++) n[c] /= l; return h / w;
+  };
+  const wanted = (x, y, z, gap) => { let h = gap; for (const u of under) near(u.grid, x, y, z, 1, (i) => { if ((u.V[i] - x) ** 2 + (u.V[i + 1] - y) ** 2 + (u.V[i + 2] - z) ** 2 < (0.02 * K) ** 2) h = Math.max(h, Math.min(u.H[i / 3] + 0.003 * K, 0.03 * K)); }); return h; };
+  for (const slot of order) {
+    const m = body.proxies['clothes-' + slot]; if (!m) continue;
+    const g = m.geometry, A = g.attributes.position, id = new Uint32Array(A.count), seen = new Map(), list = []; // points that share a place move together
+    for (let i = 0; i < A.count; i++) { const k = [A.getX(i), A.getY(i), A.getZ(i)].map((v) => Math.round(v * 1e4)).join(); let j = seen.get(k); if (j === undefined) { seen.set(k, (j = list.length / 3)); list.push(A.getX(i), A.getY(i), A.getZ(i)); } id[i] = j; }
+    const V = Float64Array.from(list), count = V.length / 3, T = g.index.array, gap = (slot === 'shoes' ? 0.001 : 0.004) * K, move = new Float64Array(count), dir = new Float64Array(count * 3);
+    for (let round = 0; round < 3; round++) {
+      move.fill(0);
+      const short = (x, y, z) => { const h = height(x, y, z); return h === null || h < -0.045 * K ? 0 : Math.min(0.04 * K, Math.max(0, wanted(x, y, z, gap) - h)); };
+      for (let i = 0; i < count; i++) { move[i] = short(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); dir.set(n, i * 3); }
+      // big triangles can cut through the body between their corners
+      for (let t = 0; t < T.length; t += 3) { const q = [id[T[t]], id[T[t + 1]], id[T[t + 2]]], at = (c) => (V[q[0] * 3 + c] + V[q[1] * 3 + c] + V[q[2] * 3 + c]) / 3, d = short(at(0), at(1), at(2)); if (d > 0) for (const i of q) if (move[i] < d) move[i] = d; }
+      let most = 0; for (let i = 0; i < count; i++) { most = Math.max(most, move[i]); for (let c = 0; c < 3; c++) V[i * 3 + c] += dir[i * 3 + c] * move[i]; }
+      if (most < 2e-4) break;
+    }
+    closeSeams(V, T, id, 0.015 * K);
+    for (let i = 0; i < A.count; i++) A.setXYZ(i, V[id[i] * 3], V[id[i] * 3 + 1], V[id[i] * 3 + 2]);
+    A.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+    const H = new Float64Array(count), grid = new Map(); for (let i = 0; i < count; i++) { H[i] = height(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]) ?? 0; put(grid, i * 3, V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); }
+    under.push({ grid, V, H });
+  }
+}
+// Panels of a garment end next to each other without sharing points, and part when they are lifted by
+// different amounts. Bring facing edges back together: each edge point goes to the nearest point of
+// another stretch of edge (never to its own neighbours, so hems and cuffs stay open).
+function closeSeams(V, T, id, reach) {
+  const count = V.length / 3, uses = new Map(), k2 = (a, b) => (a < b ? a * count + b : b * count + a);
+  for (let t = 0; t < T.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[T[t + e]], b = id[T[t + (e + 1) % 3]]; if (a !== b) uses.set(k2(a, b), (uses.get(k2(a, b)) || 0) + 1); }
+  const next = new Map(); for (const [k, n] of uses) if (n === 1) { const a = Math.floor(k / count), b = k % count; for (const [p, q] of [[a, b], [b, a]]) (next.get(p) || next.set(p, []).get(p)).push(q); }
+  const edge = [...next.keys()], cell = new Map(), key = (i, a = 0, b = 0, c = 0) => `${Math.floor(V[i * 3] / reach) + a},${Math.floor(V[i * 3 + 1] / reach) + b},${Math.floor(V[i * 3 + 2] / reach) + c}`;
+  for (const i of edge) { const k = key(i); (cell.get(k) || cell.set(k, []).get(k)).push(i); }
+  const mate = new Map();
+  for (const i of edge) {
+    const own = new Set([i]); let ring = [i]; for (let r = 0; r < 4; r++) { const out = []; for (const j of ring) for (const q of next.get(j)) if (!own.has(q)) { own.add(q); out.push(q); } ring = out; }
+    let best = reach * reach, to = -1; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const j of cell.get(key(i, a, b, c)) || []) { if (own.has(j)) continue; const d = (V[i * 3] - V[j * 3]) ** 2 + (V[i * 3 + 1] - V[j * 3 + 1]) ** 2 + (V[i * 3 + 2] - V[j * 3 + 2]) ** 2; if (d < best) { best = d; to = j; } }
+    if (to >= 0) mate.set(i, to);
+  }
+  const old = V.slice(), mid = (i, j, c) => (old[i * 3 + c] + old[j * 3 + c]) / 2;
+  for (const [i, j] of mate) if (mate.get(j) === i) for (let c = 0; c < 3; c++) V[i * 3 + c] = mid(i, j, c);
+  for (const [i, j] of mate) if (mate.get(j) !== i) for (let c = 0; c < 3; c++) V[i * 3 + c] = V[j * 3 + c];
 }
 function lift(mesh, d, keepBelowKnee = false) {
   if (!mesh || mesh.userData.lifted === d) return;

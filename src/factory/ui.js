@@ -6,13 +6,14 @@ import { characterSchema, fromSpec, parseOffline, askClaude, CHARACTER_SYSTEM, L
 import { ScenePlayer, parseSceneOffline, sceneSchema, SCENE_SYSTEM } from './scene.js';
 import { POSES } from '../anim/poses.js';
 import { EXPRESSIONS } from '../face/arkit.js';
-import { clothesCatalog, MH_HAIR } from '../body/mhbody.js';
+import { clothesCatalog, hairThumb } from '../body/mhbody.js';
 import { HAIR } from '../clothes/outfits.js';
 import { defaultHeight } from '../body/params.js';
 import { Crowd, CROWDS, MIXES } from './crowd.js';
 import { RESOLUTIONS, CAMERA_PATHS } from './shot.js';
 import { MOTION_GROUPS, WALK_STYLES, MOTION_LABEL } from '../anim/motions.js';
 import { loadClips } from '../anim/mocap.js';
+import { photoTab } from './photo.js';
 
 const css = `
 #fx{position:fixed;left:10px;top:52px;width:360px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:rgba(24,24,28,.94);color:#e9e7e2;font:12px/1.4 system-ui,sans-serif;border-radius:8px;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.3)}
@@ -21,6 +22,7 @@ const css = `
 #fx .body{overflow:auto;padding:8px} #fx textarea{width:100%;box-sizing:border-box;background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:6px;font:12px system-ui;resize:vertical}
 #fx textarea.json{font:11px ui-monospace,monospace;min-height:120px} #fx .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 #fx button.b{background:#4a5bd8;color:#fff;border:0;border-radius:4px;padding:5px 9px;cursor:pointer} #fx button.g{background:#3a3a44;color:#eee;border:0;border-radius:4px;padding:5px 9px;cursor:pointer}
+#fx .phdrop{border:1px dashed #667;border-radius:6px;min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;color:#ccd;overflow:hidden} #fx .phdrop canvas{width:100%} #fx .phd{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:4px 0} #fx .phd button{width:24px;height:24px;border-radius:50%;border:2px solid #444;cursor:pointer;padding:0} #fx .phd button.on{border-color:#7c8cff} #fx .phs span{width:92px} #fx .phs input{flex:1} #fx summary{cursor:pointer;margin:4px 0}
 #fx .note{color:#aab;font-size:11px;margin:4px 0} #fx .slot{margin:6px 0} #fx .slot h4{margin:6px 0 3px;font-size:11px;text-transform:uppercase;color:#99a;letter-spacing:.05em}
 #fx .grid{display:flex;flex-wrap:wrap;gap:4px} #fx .it{width:62px;cursor:pointer;text-align:center;font-size:9px;color:#ccd;border:2px solid transparent;border-radius:4px;overflow:hidden}
 #fx .it img{width:58px;height:58px;display:block;margin:auto;background:#222} #fx .it.on{border-color:#7c8cff} #fx input[type=text],#fx input[type=password],#fx select{background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:3px 5px}
@@ -29,7 +31,7 @@ const css = `
 export function mountFactory(app) {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'fx';
-  el.innerHTML = `<header><b>Factory</b><span class="tabs"><button data-t="build" class="on">Builder</button><button data-t="char">Describe</button><button data-t="cost">Costume</button><button data-t="mot">Motion</button><button data-t="crowd">Crowd</button><button data-t="shot">Shot</button><button data-t="key">⚙</button></span><button class="g" id="fxMin">–</button></header><div class="body"></div>`;
+  el.innerHTML = `<header><b>Factory</b><span class="tabs"><button data-t="build" class="on">Builder</button><button data-t="photo">Photo</button><button data-t="char">Describe</button><button data-t="cost">Costume</button><button data-t="mot">Motion</button><button data-t="crowd">Crowd</button><button data-t="shot">Shot</button><button data-t="key">⚙</button></span><button class="g" id="fxMin">–</button></header><div class="body"></div>`;
   document.body.appendChild(el);
   el.querySelector('#fxMin').onclick = () => el.classList.toggle('min');
   const body = el.querySelector('.body');
@@ -44,6 +46,7 @@ export function mountFactory(app) {
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const thumbUrl = (name) => `${import.meta.env.BASE_URL}mh/assets/clothes-${name}-thumb.jpg`;
   const download = (obj, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' })); a.download = name; a.click(); };
+  const photo = photoTab(app, { esc, download });
   const upload = (cb) => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => cb(JSON.parse(await i.files[0].text())); i.click(); };
 
   // ---------------------------------------------------------------- builder (dropdowns)
@@ -81,7 +84,7 @@ export function mountFactory(app) {
     bs.gender = pick(['female', 'male']); bs.age = pick(OPT.age); bs.look = pick(Object.keys(LOOKS)); bs.skin = pick(Object.keys(OPT.skin));
     bs.build = pick(Object.keys(OPT.build)); bs.height = pick(['short', 'average', 'average', 'tall']);
     const male = bs.gender === 'male';
-    bs.hair = male ? pick(['buzz', 'short', 'crop', 'side', 'afro', 'none']) : pick(['bob', 'long bob', 'long', 'ponytail', 'braid', 'afro']);
+    bs.hair = male ? pick(['buzz', 'short', 'crop', 'side', 'afro', 'swept', 'parted', 'fringe', 'curls', 'none']) : pick(['bob', 'long bob', 'long', 'ponytail', 'braid', 'afro', 'waves', 'straight', 'long fringe', 'updo']);
     bs.hairColor = bs.age > 62 ? pick(['grey', 'white', 'salt & pepper']) : bs.age > 45 ? pick(['black', 'salt & pepper', 'dark brown']) : pick(['black', 'black', 'dark brown', 'brown', 'auburn', 'blonde']);
     bs.eyes = pick(EYES); bs.expression = pick(['neutral', 'neutral', 'smile', 'thinking', 'smirk', 'sleepy']);
     const slot = (s) => catalog.filter((c) => c.slot === s && fits(c)).map((c) => c.name);
@@ -119,15 +122,16 @@ export function mountFactory(app) {
   }
 
   function render() {
-    el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-    if (tab === 'build') {
+    el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab)); body.dataset.tab = tab;
+    if (tab === 'photo') photo.render(body);
+    else if (tab === 'build') {
       const sel = (key, opts, label) => `<label>${label}<select data-k="${key}">${opts.map((o) => `<option ${String(bs[key]) === String(o) ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
       const slots = {}; for (const c of catalog) if (fits(c)) (slots[c.slot] ||= []).push(c);
       const A = import.meta.env.BASE_URL + 'mh/assets/';
       // picture pickers: each item is {v, label, img?, color?}
       const pk = {
         skin: Object.entries(OPT.skin).map(([k, x]) => ({ v: k, label: k, color: skinSwatch(x) })),
-        hair: HAIR.map((h) => ({ v: h, label: h, img: MH_HAIR[h] ? `${A}hair-${MH_HAIR[h]}-thumb.jpg` : null })),
+        hair: HAIR.map((h) => ({ v: h, label: h, img: hairThumb(h) && import.meta.env.BASE_URL + hairThumb(h) })),
         hairColor: Object.entries(OPT.hairColor).map(([k, c]) => ({ v: k, label: k, color: c })),
         eyes: EYES.map((e) => ({ v: e, label: e, img: `${A}eye-${e}.jpg`, eye: true })),
       };
@@ -329,6 +333,6 @@ export function mountFactory(app) {
   }
   el.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; render(); });
   render();
-  const api = { player, render, crowd, onSelect: () => { if (tab === 'cost') render(); }, builder: { state: bs, spec: builderSpec, randomize: randomizeBuilder } };
+  const api = { player, render, crowd, photo, openPhoto: (file) => { tab = 'photo'; el.classList.remove('min'); render(); return photo.open(file); }, onSelect: () => { if (tab === 'cost' || tab === 'photo') render(); }, builder: { state: bs, spec: builderSpec, randomize: randomizeBuilder } };
   return api;
 }

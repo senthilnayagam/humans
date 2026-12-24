@@ -7,16 +7,21 @@ import { ARKIT } from './arkit.js';
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
-let landmarker = null;
-async function getLandmarker() {
-  if (landmarker) return landmarker;
-  const { FilesetResolver, FaceLandmarker } = await import('@mediapipe/tasks-vision');
-  const fs = await FilesetResolver.forVisionTasks(WASM);
-  landmarker = await FaceLandmarker.createFromOptions(fs, {
-    baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' },
-    runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true,
-  });
-  return landmarker;
+// one tracker per use: 'VIDEO' follows a face from frame to frame, 'IMAGE' looks at single photos
+const landmarkers = {};
+export function getLandmarker(runningMode = 'VIDEO') {
+  if (!landmarkers[runningMode]) {
+    landmarkers[runningMode] = (async () => {
+      const { FilesetResolver, FaceLandmarker } = await import('@mediapipe/tasks-vision');
+      const fs = await FilesetResolver.forVisionTasks(WASM);
+      return FaceLandmarker.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: MODEL, delegate: runningMode === 'IMAGE' ? 'CPU' : 'GPU' },
+        runningMode, numFaces: runningMode === 'IMAGE' ? 2 : 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true,
+      });
+    })();
+    landmarkers[runningMode].catch(() => { delete landmarkers[runningMode]; });
+  }
+  return landmarkers[runningMode];
 }
 
 const SWAP = (n) => (n.endsWith('Left') ? n.slice(0, -4) + 'Right' : n.endsWith('Right') ? n.slice(0, -5) + 'Left' : n);

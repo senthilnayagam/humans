@@ -4,3 +4,4 @@ dist/
 *.tgz
 mocap/*.fbx
 Claude outputs/
+.characters.json

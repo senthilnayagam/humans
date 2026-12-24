@@ -232,6 +232,13 @@ export function decodeSkin(idxAttr, wAttr) {
   return { si, sw };
 }
 
+// textures load on their own: wait for them, or an export right after a change of clothes or hair fails
+async function pictures(root) {
+  const maps = new Set(); root.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const t of Object.values(m)) if (t?.isTexture) maps.add(t); });
+  const ready = (t) => { const i = t.image; return !i ? false : typeof i.complete === 'boolean' ? i.complete : true; };
+  for (const end = Date.now() + 20000; ![...maps].every(ready) && Date.now() < end;) await new Promise((r) => setTimeout(r, 30));
+}
+
 // size: 'full'    three.js's GLTFExporter as is (every facial-expression target stored in full,
 //                  PNG textures): biggest, opens anywhere
 //       'compact' expression targets stored sparse (only the vertices they move) and textures as
@@ -243,10 +250,56 @@ export const GLB_SIZES = { compact: 'Compact (Blender-safe)', web: 'Web (smalles
 export async function exportGLB(ch, size = 'full') {
   const snap = snapshotRestPose(ch);
   let res;
-  try { res = await new GLTFExporter().parseAsync(snap, { binary: true, onlyVisible: true }); }
+  try { await pictures(snap); res = await new GLTFExporter().parseAsync(snap, { binary: true, onlyVisible: true }); }
   finally { for (const g of snap.ownedGeometries || []) g.dispose(); }
   if (size !== 'full') res = await compactGLB(res, size);
   return new Blob([res], { type: 'model/gltf-binary' });
+}
+
+// Only the head, for face work elsewhere: skin down to the base of the neck, eyes, teeth, lashes,
+// hair and anything worn on the head, with the 52 ARKit shapes and four bones (Neck, Head, eyes).
+export async function exportFaceGLB(ch, size = 'full') {
+  const snap = snapshotFace(ch); let res;
+  try { await pictures(snap); res = await new GLTFExporter().parseAsync(snap, { binary: true, onlyVisible: true }); }
+  finally { snap.traverse((o) => o.geometry?.dispose()); for (const g of snap.ownedGeometries) g.dispose(); }
+  if (size !== 'full') res = await compactGLB(res, size);
+  return new Blob([res], { type: 'model/gltf-binary' });
+}
+export function snapshotFace(ch) {
+  if (!ch.body.headMesh) throw new Error('this character has no separate face to export');
+  const worn = new Set(Object.entries(ch.body.proxies || {}).filter(([k]) => /^(hair|eyelashes|eyebrows|clothes-(hat|glasses|beard))$/.test(k)).map(([, m]) => m.name));
+  const snap = snapshotRestPose(ch), out = new THREE.Group(); out.name = 'Face'; out.ownedGeometries = snap.ownedGeometries || [];
+  const meshes = []; let bones = null;
+  snap.traverse((o) => { if (!o.isSkinnedMesh || !o.visible) return; if (o.name === 'Head') bones = o.skeleton.bones; if (['Head', 'Body', 'Eyes', 'Mouth'].includes(o.name) || worn.has(o.name)) meshes.push(o); });
+  const at = (n) => bones.find((b) => b.name === n).getWorldPosition(new THREE.Vector3()), neck = at('Neck'), cut = neck.y - 0.012 * ch.P.H, R = 0.056 * ch.P.H;
+  const keep = ['Neck', 'Head', 'LeftEye', 'RightEye'].map((n) => Object.assign(new THREE.Bone(), { name: n })), slot = new Map(keep.map((b, i) => [b.name, i]));
+  keep[0].add(keep[1]); keep[1].add(keep[2], keep[3]);       // the origin is where the head was cut off
+  keep[0].position.set(0, neck.y - cut, 0); keep[1].position.copy(at('Head')).sub(neck); for (const i of [2, 3]) keep[i].position.copy(at(keep[i].name)).sub(at('Head'));
+  out.add(keep[0]); out.updateMatrixWorld(true);
+  const shift = new THREE.Vector3(neck.x, cut, neck.z), skeleton = new THREE.Skeleton(keep);
+  for (const m of meshes) {
+    const g = m.geometry, n = g.attributes.position.count, P = new Float32Array(n * 3), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m.bindMatrix).sub(shift).toArray(P, i * 3);
+    const src = g.index ? g.index.array : Uint32Array.from({ length: n }, (_, i) => i), tri = [], edge = new Map(), skin = m.name === 'Body';
+    const out1 = (i) => Math.max(-P[i * 3 + 1], P[i * 3 + 1] < 0.05 * ch.P.H ? Math.hypot(P[i * 3], P[i * 3 + 2]) - R : -1); // > 0: beyond the cut (below it, or on the shoulders)
+    for (let f = 0; f < src.length; f += 3) { const t = [src[f], src[f + 1], src[f + 2]], ins = t.filter((i) => out1(i) <= 0); if (!skin || ins.length) tri.push(...t); if (skin && ins.length && ins.length < 3) for (const i of t) if (out1(i) > 0) edge.set(i, ins[0]); }
+    for (const [i, j] of edge) { let a = 0, b = 1; const p = [0, 1, 2].map((c) => P[i * 3 + c]), q = [0, 1, 2].map((c) => P[j * 3 + c]); for (let k = 0; k < 20; k++) { const t = (a + b) / 2; for (let c = 0; c < 3; c++) P[i * 3 + c] = q[c] + (p[c] - q[c]) * t; if (out1(i) > 0) b = t; else a = t; } } // pull the rim onto the cut: a clean edge
+    if (!tri.length) continue;
+    const id = new Int32Array(n).fill(-1), used = []; for (const i of tri) if (id[i] < 0) { id[i] = used.length; used.push(i); }
+    const pick = (a, k) => { const o = new Float32Array(used.length * k); used.forEach((i, j) => { for (let c = 0; c < k; c++) o[j * k + c] = a.getComponent(i, c); }); return new THREE.BufferAttribute(o, k); };
+    const h = new THREE.BufferGeometry(); h.setIndex(tri.map((i) => id[i]));
+    for (const [k, a] of Object.entries(g.attributes)) if (!/^(skin|position)/.test(k)) h.setAttribute(k, pick(a, a.itemSize));
+    h.setAttribute('position', pick(new THREE.BufferAttribute(P, 3), 3));
+    // every other bone's weight goes to the nearest kept bone above it, or to the neck
+    const to = m.skeleton.bones.map((b) => { while (b && !slot.has(b.name)) b = b.parent; return b ? slot.get(b.name) : 0; }), si = new Uint16Array(used.length * 4), sw = new Float32Array(used.length * 4);
+    used.forEach((i, j) => { const w = [0, 0, 0, 0]; let s = 0; for (let c = 0; c < 4; c++) { const x = g.attributes.skinWeight.getComponent(i, c); w[to[g.attributes.skinIndex.getComponent(i, c)]] += x; s += x; } for (let c = 0; c < 4; c++) { sw[j * 4 + c] = s ? w[c] / s : c === 1 ? 1 : 0; si[j * 4 + c] = sw[j * 4 + c] ? c : 0; } });
+    h.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); h.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    for (const [k, list] of Object.entries(g.morphAttributes)) h.morphAttributes[k] = list.map((a) => Object.assign(pick(a, 3), { name: a.name }));
+    h.morphTargetsRelative = g.morphTargetsRelative;
+    const o = new THREE.SkinnedMesh(h, m.material); o.name = m.name === 'Body' ? 'Neck_skin' : m.name; o.bind(skeleton, new THREE.Matrix4());
+    if (m.morphTargetDictionary) o.morphTargetDictionary = { ...m.morphTargetDictionary }; out.add(o);
+  }
+  out.updateMatrixWorld(true); return out;
 }
 
 export async function compactGLB(buffer, size = 'compact') {

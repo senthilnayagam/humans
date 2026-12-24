@@ -149,6 +149,7 @@ export class FaceRig {
     this.expr = new Float32Array(ARKIT.length);       // current preset (blended)
     this.exprTarget = new Float32Array(ARKIT.length);
     this.capture = null;                              // Float32Array from capture.js while live
+    this.holdHead = null;                             // () => true while the head should face forward
     this.headRot = null;                              // captured head rotation (quaternion)
     this.index = new Map(ARKIT.map((n, i) => [n, i]));
     this.expression = 'neutral'; this.amount = 1;
@@ -196,6 +197,10 @@ export class FaceRig {
   // after the skeleton pose is applied: gaze (eye bones) and captured head turn
   applyBones() {
     const b = this.body;
+    if (this.holdHead?.() && b.neckBones) { // face forward whatever the idle clip does (bone rests are identity)
+      const q = new THREE.Quaternion(), r = b.mesh.getWorldQuaternion(new THREE.Quaternion());
+      for (const bone of b.neckBones) bone.quaternion.slerp(q.copy(bone.parent.getWorldQuaternion(q)).invert().multiply(r), 0.7);
+    }
     if (this.headRot && b.neckBones) {
       // split the captured head rotation between neck and head (bone frames are rest-aligned)
       const half = new THREE.Quaternion().slerp(this.headRot, 0.5);

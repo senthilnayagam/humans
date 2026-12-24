@@ -1,5 +1,5 @@
 # Packs Google's GNM Body and its head expressions for the browser: public/gnm/body.json,
-# body.bin (gzipped) and skin_masks.png.
+# body.bin (gzipped), skin_masks.png and beard_masks.png.
 #
 #   python3 tools/gnm/convert.py <dir with gnm_body.npz and gnm_openxr_head.npz> [out dir]
 #
@@ -262,6 +262,16 @@ brow = np.where(cover & (Z > 0.09) & (AX > 0.006), np.clip(brow * 1.25, 0, 1), 0
 lash = np.clip(1 - np.abs(Ld - 0.45) / 0.35, 0, 1) * cover * (Z > 0.1) * np.where(Y > 1.6035, 0.85, 0.3)
 img = np.stack([np.clip(Lp, 0, 1) * cover, np.maximum(brow, lash), Rd * cover], 2)
 Image.fromarray(np.round(img * 255).astype(np.uint8)).save(os.path.join(OUT, 'skin_masks.png'), optimize=True)
+# beard masks: R moustache, G chin and the link to the moustache, B cheeks and jaw; drawn as short hairs
+soft = lambda a, w: np.clip(a / w + 0.5, 0, 1)
+hairs = 0.45 + 0.55 * np.clip(noise(AX * 1900 + 40, Y * 260) * 1.7 - 0.25, 0, 1); off_lip = np.clip(1 - 2.2 * np.clip(Lp, 0, 1), 0, 1) * cover * (Z > 0)
+top = 1.5535 - np.clip((AX - 0.012) / 0.02, 0, 1) * 0.012; mous = soft(top - Y, 0.003) * soft(Y - 1.531, 0.006) * soft(0.031 - AX, 0.006)
+throat = soft(Y - (1.472 + np.clip(0.11 - Z, 0, 0.1) * 0.5), 0.012)      # where the beard ends under the jaw
+chin = np.maximum(soft(0.026 - AX, 0.010) * soft(1.519 - Y, 0.005), soft(0.0055 - np.abs(AX - 0.031), 0.005) * soft(1.541 - Y, 0.008)) * throat
+line = np.interp(Z, [0.02, 0.05, 0.09, 0.125], [1.590, 1.556, 1.531, 1.522])   # sideburn to the corner of the mouth
+jaw = soft(line - Y, 0.012) * soft(AX - 0.024, 0.010) * throat * soft(Z - 0.018, 0.012)
+beard = np.stack([mous, chin, jaw], 2) * (hairs * off_lip)[..., None]
+Image.fromarray(np.round(np.clip(beard, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, 'beard_masks.png'), optimize=True)
 
 raw = gzip.compress(bytes(blob), 9, mtime=0)
 open(os.path.join(OUT, 'body.bin'), 'wb').write(raw); json.dump(meta, open(os.path.join(OUT, 'body.json'), 'w'), separators=(',', ':'))
