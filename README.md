@@ -31,6 +31,7 @@ three r188 · cannon-es · lil-gui · Vite. The demo opens on a small cast in Ma
 | Part | File | Notes |
 |---|---|---|
 | Realistic body | `src/body/mhbody.js`, `src/materials/mhskin.js`, `tools/mh/convert.py` | The MakeHuman base mesh with its Mixamo rig and weights (from MPFB2, CC0). The macro targets (ethnic mix × gender × age, muscle × weight, height, breast) are packed by `convert.py` into a 96-vector SVD basis quantised to 0.1 mm (`public/mh/body.bin`, 2.3 MB; under 0.6 mm from the exact blend). The app blends them with MakeHuman's own weighting, places the joints from the shaped vertices, applies one level of Catmull-Clark (*fast* skips it) and paints lips, brows and nails into a UV texture for the chosen skin tone. Garments are built over a copy with the nipples flattened. |
+| GNM body | `src/body/gnmbody.js`, `src/materials/gnmskin.js`, `tools/gnm/` | Google's parametric human [GNM Body 4.0](https://github.com/google/GNM) (adults), chosen with `?body=gnm` or *body model* in the panel. 124 of its identity components (skeleton, body, face) packed to 4.4 MB, driven by the usual body sliders, 14 face sliders and a person number. Its 68 OpenXR expressions become the 52 ARKit shapes. MakeHuman's mesh is laid over it once, offline, so MakeHuman hair, clothes and lashes fit it |
 | Heads, hair, clothes | `src/body/mhbody.js` (`attachProxy`, `wearClothes`), `src/materials/mhskin.js` | MakeHuman CC0 assets fitted to each body the way MakeHuman does it (each vertex = 3 weighted body vertices + a scaled offset): 10 hair styles, 12 eyebrows, 4 eyelash sets, teeth, tongue, 8 eye colours, 18 skin textures (young / middle-aged / old × African / Asian / Caucasian × male / female, blended by the ethnic mix), and 94 clothes, shoes, hats, glasses and beards from the system and community packs, with the skin under them hidden. |
 | Face | `src/face/` | 52 ARKit-named blendshapes built from MakeHuman's 34 expression units (split left/right and upper/lower lip where ARKit needs it), on a separate head mesh so only the face carries morph data; teeth, tongue, brows and lashes follow. Eye bones for gaze, automatic blinks, a talking cycle, 16 expression presets, and **live capture** from a webcam or video file with MediaPipe Face Landmarker (record, replay, save as JSON). |
 | Factories | `src/factory/` | **Character**: a free-text description becomes a JSON spec (age, build, look, skin, hair, eyes, expression, costume) – via Claude with your API key (⚙ in the Factory panel, stored in the browser), or an offline keyword parser. **Costume**: a thumbnail picker per slot with tints. **Motion**: a description becomes a scene timeline (walk to, run, wave, dance, talk, keyframe poses, expressions, look at, camera shots) that plays on the characters; 17 built-in poses written as bone directions (`src/anim/poses.js`). All three save and load JSON. |
@@ -54,7 +55,23 @@ three r188 · cannon-es · lil-gui · Vite. The demo opens on a small cast in Ma
 2. Drop the GLB on the page. The bones are mapped automatically, then you can walk it, dress it, add cloth and ragdoll it.
 Mixamo characters and other Mixamo-named GLBs work the same way.
 
+## Rebuilding the GNM pack
+
+Download `gnm_body.npz` and `gnm_openxr_head.npz` from [google/GNM](https://github.com/google/GNM) (about 107 MB, not kept
+here), then, with numpy and Pillow installed:
+
+```bash
+python3 tools/gnm/convert.py <folder with the npz files>
+python3 tools/gnm/fit_makehuman.py <folder with the npz files>
+```
+
+GNM's components have no names, so `convert.py` works the sliders out from body measurements: each is the most likely shape
+that changes one measurement. Run `fit_makehuman.py` again whenever either body pack changes.
+
 ## Known limits
+- GNM bodies are adults only (an age under 18 gives a small adult) and its people come mostly from North America and Europe. GNM has no skin
+  texture, so its skin, brows and eyes are painted here and look plainer than MakeHuman's. What *sex* means is this project's own
+  estimate from typical measurements. Its forearm and thigh twist helpers are not used. The character factory still builds MakeHuman bodies.
 - Mocap clips play as recorded: hands can still brush a skirt on the jog, and there are no transitions such as starts, stops or turns yet.
 - The realistic body is about 107k triangles (27k at *fast*); it has no hair cards, eyelashes or teeth yet, and the hair is the procedural shell.
 - Procedural (`?body=sdf`) faces are stylised, because the 4.5–7.5 mm voxels are coarse for lips and eyelids. That body is about 150–200k triangles per adult at *normal* quality, 80k at *fast*.
@@ -70,6 +87,8 @@ Mixamo characters and other Mixamo-named GLBs work the same way.
 
 - **Hair, faces, skins and clothes:** the MakeHuman system assets and the community packs Dress 01, Pants 01, Shirts 01, Skirts 01, Shoes 01, Hats 01, Glasses 01, Bodyparts 05 and Suits 01 ([asset packs](https://static.makehumancommunity.org/assets/assetpacks.html)), all CC0; community items keep their authors' names in their file names (toigo, cortu, culturalibre, frankyaye, grinsegold, jujube, kwnet, mindfront, namuhekam, rehmanpolanski, scailman, skalldyrssuppe, spamrakuen, aethelraed, elvs, joepal, wdg).
 - **Face capture:** [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (Apache-2.0), loaded from jsDelivr and Google's model storage when you start a capture.
+- **GNM body:** [GNM](https://github.com/google/GNM) by Google, Apache-2.0, converted (reduced and quantised) by
+  `tools/gnm/` into `public/gnm/`, with its licence.
 - **Realistic body:** the [MakeHuman](https://github.com/makehumancommunity/makehuman) base mesh
   (hm08), its targets and low-poly eyes, and the Mixamo rig and weights from
   [MPFB2](https://github.com/makehumancommunity/mpfb2), all released under CC0 1.0 by the

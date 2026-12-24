@@ -27,7 +27,7 @@ export function wantsCloth(mesh) {
 // a simulated garment is marked with mesh.mhCloth, not userData: cloning a mesh (GLB export)
 // serialises userData, and the cloth refers back to the whole character
 export function simulateMHSkirts(ch) {
-  if (!enabled() || ch.lite || !ch.body?.isMH || !ch.bodySource?.charToGeo) return [];
+  if (!enabled() || ch.lite || !ch.body?.mh || !ch.bodySource?.charToGeo) return [];
   const out = [];
   for (const m of Object.values(ch.body.proxies)) {
     if (!m.isSkinnedMesh || !wantsCloth(m) || m.mhCloth) continue;

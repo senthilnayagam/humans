@@ -208,7 +208,7 @@ export function setupImported(ch) {
   ch.colliderDefs = cols.map((c) => ({ ...c, boneObj: rig.bone(c.bone), a: new THREE.Vector3(...c.a), b: new THREE.Vector3(...c.b) }));
   ch.colliders = ch.colliderDefs.map((c) => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: c.r, bone: c.bone }));
   const neck = cols.find((c) => c.bone === 'Neck'); P.neckR = Math.min(0.036 * P.H, Math.max(0.026 * P.H, neck ? neck.r : 0.03 * P.H)); if (neck) neck.r = P.neckR;
-  const head = rig.restOf('HeadTop_End').y - rig.restOf('Neck').y;
+  const head = rig.restOf('HeadTop_End').y - THREE.MathUtils.lerp(rig.restOf('Neck').y, rig.restOf('Head').y, P.neckLine || 0);
   P.headH = head * 0.92;
   ch.update(0);
 }

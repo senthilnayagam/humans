@@ -9,6 +9,7 @@ import { Character, separateCharacters } from './character/character.js';
 import { PhysicsWorld } from './physics/world.js';
 import { OUTFITS, TOPS, BOTTOMS, SHOES, HAIR } from './clothes/outfits.js';
 import { loadGLB, setupImported, exportGLB, GLB_SIZES } from './io/glb.js';
+import { buildGNMBody, GNM_DEFAULTS, GNM_FACE } from './body/gnmbody.js';
 import { buildMHBody } from './body/mhbody.js';
 import { loadClips } from './anim/mocap.js';
 import { EXPRESSIONS } from './face/arkit.js';
@@ -37,7 +38,7 @@ const chars = [];
 let selected = null;
 let drapeWorld = null; // three-drape (WebGPU) cloth; null -> position-based fallback
 const VOX = { fine: 0.0045, normal: 0.0055, fast: 0.0075 };
-const settings = { anim: q.get('anim') === 'procedural' ? 'procedural' : 'mocap', body: q.get('body') === 'sdf' ? 'procedural' : 'realistic', quality: q.get('q') || 'normal', layout: q.get('layout') || 'stroll', wind: 1.5, springs: 1, slowmo: false, colliders: false, skeleton: false, ballSpeed: 14 };
+const settings = { anim: q.get('anim') === 'procedural' ? 'procedural' : 'mocap', body: { sdf: 'procedural', gnm: 'gnm' }[q.get('body')] || 'realistic', quality: q.get('q') || 'normal', layout: q.get('layout') || 'stroll', wind: 1.5, springs: 1, slowmo: false, colliders: false, skeleton: false, ballSpeed: 14 };
 
 function onHit(ch, ball, bone) {
   const v = ball.velocity;
@@ -50,9 +51,11 @@ async function spawn(preset, user = {}, outfit = null, slot = chars.length, atta
   setStatus('building ' + preset + '…');
   const t0 = performance.now();
   let ch, tris;
-  if (settings.body === 'realistic') {
-    const { body, P } = await buildMHBody({ ...u, subdiv: settings.quality === 'fast' || opts.lite ? 0 : 1 });
-    ch = new Character({ body, P, colliders: [], user: u, seed: slot + 1, source: 'mh' });
+  if (settings.body === 'realistic' || settings.body === 'gnm') {
+    const gnm = settings.body === 'gnm';
+    if (gnm) u.gnm = { ...GNM_DEFAULTS, seed: u.seed ?? slot + 1, ...(u.gnm || {}) };
+    const { body, P } = await (gnm ? buildGNMBody(u) : buildMHBody({ ...u, subdiv: settings.quality === 'fast' || opts.lite ? 0 : 1 }));
+    ch = new Character({ body, P, colliders: [], user: u, seed: slot + 1, source: gnm ? 'gnm' : 'mh' });
     setupImported(ch);
     ch.lite = !!opts.lite; // crowd members: no cloth simulation
     if (drapeWorld && !opts.lite) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, body.collider); }
@@ -158,6 +161,8 @@ const fFace = gui.addFolder('Selected character — face');
 const fWorld = gui.addFolder('World');
 
 fBody.add(edit, 'preset', Object.keys(PRESETS)).onChange((p) => { Object.assign(edit, PRESETS[p], OUTFITS[p]); gui.controllersRecursive().forEach((c) => c.updateDisplay()); });
+const BODIES = { 'MakeHuman (realistic)': 'realistic', 'Google GNM (adults)': 'gnm', procedural: 'procedural' };
+fBody.add(settings, 'body', BODIES).name('body model'); // for rebuild and add; follows the selected character
 fBody.add(edit, 'age', 3, 70, 1).onChange(() => { if (edit.autoHeight) { edit.height = +defaultHeight(edit.age, edit.sex).toFixed(2); hC.updateDisplay(); } });
 fBody.add(edit, 'sex', 0, 1, 0.01).name('sex (0 F – 1 M)');
 const hC = fBody.add(edit, 'height', 0.85, 2.05, 0.01);
@@ -166,6 +171,15 @@ fBody.add(edit, 'fat', 0, 1, 0.01); fBody.add(edit, 'muscle', 0, 1, 0.01);
 fBody.add(edit, 'breast', 0, 1, 0.01); fBody.add(edit, 'hips', 0, 1, 0.01); fBody.add(edit, 'shoulders', 0, 1, 0.01); fBody.add(edit, 'belly', 0, 1, 0.01);
 fBody.add(edit, 'skin', 0, 1, 0.01).name('skin tone');
 fBody.add(edit, 'hair', HAIR); fBody.addColor(edit, 'hairColor');
+// GNM only: the face, and the seed of everything the sliders don't set
+const gnmUI = { ...GNM_DEFAULTS };
+const fGnm = fBody.addFolder('GNM face and build');
+const gnmChanged = () => { if (selected?.body.isGNM) rebuildSelected(); };
+fGnm.add({ dice: () => { gnmUI.seed = 1 + Math.floor(Math.random() * 99999); fGnm.controllers.forEach((c) => c.updateDisplay()); gnmChanged(); } }, 'dice').name('🎲 New person');
+fGnm.add(gnmUI, 'seed', 1, 99999, 1).name('person number').onFinishChange(gnmChanged);
+fGnm.add(gnmUI, 'variety', 0, 1.2, 0.01).name('individuality').onFinishChange(gnmChanged);
+fGnm.add(gnmUI, 'legs', -2, 2, 0.01).name('leg length').onFinishChange(gnmChanged);
+for (const [k, label] of Object.entries(GNM_FACE)) fGnm.add(gnmUI, k, -1, 1, 0.01).name(label).onFinishChange(gnmChanged);
 fBody.add({ rebuild: () => rebuildSelected() }, 'rebuild').name('⟳ Rebuild selected');
 fBody.add({ add: () => addFromEditor() }, 'add').name('＋ Add as new character');
 
@@ -214,7 +228,6 @@ fFace.add({ save: () => { if (!lastTrack) return; const a = document.createEleme
 
 fWorld.add(settings, 'layout', ['stroll', 'lineup']).onChange(relayout);
 fWorld.add(settings, 'anim', ['mocap', 'procedural']).name('animation').onChange((v) => chars.forEach((c) => c.setMocap(null, v === 'mocap')));
-fWorld.add(settings, 'body', ['realistic', 'procedural']).name('body (new builds)');
 fWorld.add(settings, 'quality', Object.keys(VOX)).name('mesh quality (new builds)');
 fWorld.add(settings, 'wind', 0, 8, 0.1).onChange((v) => { pw.clothWorld.wind.set(v, 0, v * 0.35); drapeWorld?.wind.set(v, 0, v * 0.35); });
 fWorld.add(settings, 'springs', 0, 2, 0.05).name('jiggle').onChange((v) => chars.forEach((c) => (c.springs.strength = v)));
@@ -228,7 +241,7 @@ fAct.open(); fBody.close(); fOut.close();
 
 function userFromEdit() {
   const { age, sex, height, fat, muscle, breast, hips, shoulders, belly, skin, hair, hairColor } = edit;
-  return { age, sex, height, fat, muscle, breast, hips, shoulders, belly, skin, hair, hairColor, seed: Math.random() * 1e6 | 0 };
+  return { age, sex, height, fat, muscle, breast, hips, shoulders, belly, skin, hair, hairColor, gnm: { ...gnmUI }, seed: Math.random() * 1e6 | 0 };
 }
 function outfitFromEdit() {
   const { top, topColor, stripe, stripeColor, bottom, bottomColor, skirtLength, shoes, shoeColor } = edit;
@@ -238,7 +251,11 @@ function factoryOnSelect() { try { window.__factory?.onSelect?.(); } catch {} }
 function select(ch) {
   selected = ch;
   if (!ch) return;
-  if (!ch.source || ch.source === 'procedural' || ch.source === 'mh') Object.assign(edit, ch.user);
+  if (ch.source !== 'glb') {
+    Object.assign(edit, ch.user);
+    settings.body = ch.body.isGNM ? 'gnm' : ch.body.isMH ? 'realistic' : 'procedural';
+    if (ch.user.gnm) Object.assign(gnmUI, GNM_DEFAULTS, ch.user.gnm);
+  }
   Object.assign(edit, ch.outfit || {});
   edit.state = ch.loco.gesture === 'wave' ? 'wave' : (ch.state || 'idle');
   motionPick.act = ch.loco.act || '—'; motionPick.walkStyle = ch.walkStyle || 'normal';

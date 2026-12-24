@@ -235,7 +235,7 @@ export async function buildMHBody(u) {
 // ---------------------------------------------------------------- surfaces
 // Render arrays from welded quads: positions/skin per welded vertex, UVs per face corner;
 // render vertices are split only where the UVs differ (seams).
-function emit(nW, P, SI, SW, quads, cornerUV, flag) {
+export function emit(nW, P, SI, SW, quads, cornerUV, flag) {
   // normals on the welded vertices
   const nrm = new Float32Array(nW * 3);
   const F = quads.length / 4;
@@ -591,6 +591,7 @@ export async function clothesHideMask(body) {
     }
   }
   if (!any) return null;
+  if (body.mh.skinMask) return body.mh.skinMask(m); // another body's skin (GNM)
   if (!body.weld || body.weld.P.length / 3 === nB) return m;
   return ccPoints(m, ccTopology(A.quadV, nB));
 }

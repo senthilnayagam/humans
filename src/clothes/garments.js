@@ -39,7 +39,7 @@ export function landmarks(rig, P) {
     L.thigh = J(S + 'UpLeg').distanceTo(J(S + 'Leg'));
     L.shin = J(S + 'Leg').distanceTo(J(S + 'Foot'));
   }
-  L.neck = J('Neck'); L.head = J('Head');
+  L.neck = P.neckLine ? J('Neck').clone().lerp(J('Head'), P.neckLine) : J('Neck'); L.head = J('Head');
   L.hipY = J('LeftUpLeg').y; L.hipsY = J('Hips').y;
   L.ankleY = J('LeftFoot').y;
   L.shoulderY = J('LeftArm').y;
@@ -293,7 +293,7 @@ export function makeGarment(character, type, opts = {}) {
   if (!spec) throw new Error('unknown garment ' + type);
   const L = character.landmarks || (character.landmarks = landmarks(character.rig, character.P));
   const src = character.bodySource || (character.bodySource = prepareBodySource(character.body.mesh));
-  if (character.body.isMH && !L.armMask) {
+  if ((character.body.isMH || character.body.isGNM) && !L.armMask) {
     const arm = character.body.skeleton.bones.map((b) => /Arm|Hand/.test(b.name));
     L.armMask = new Uint8Array(src.nV);
     for (let i = 0; i < src.nV; i++) L.armMask[i] = arm[src.si[i * 4]] ? 1 : 0;

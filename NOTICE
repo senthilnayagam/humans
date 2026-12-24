@@ -10,6 +10,10 @@ pants01, shirts01, skirts01, shoes01, hats01, glasses01, bodyparts05, suits01) a
 MPFB2 Mixamo rig and weights (https://github.com/makehumancommunity), released under CC0 1.0 by
 the MakeHuman project.
 
+public/gnm/ is derived from GNM Body 4.0 and the GNM OpenXR head (https://github.com/google/GNM), Copyright Google LLC,
+licensed under the Apache License, Version 2.0 (public/gnm/LICENSE). Changed from the original: reduced to the leading identity
+components, quantised, expressions combined into ARKit-named shapes, and fitted with the MakeHuman base mesh (tools/gnm/).
+
 This project includes three-drape (https://github.com/serdarozturk/three-drape),
 Copyright 2026 Serdar Öztürk, licensed under the Apache License, Version 2.0.
 It is vendored unmodified in src/vendor/three-drape/, with its LICENSE and NOTICE.

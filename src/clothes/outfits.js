@@ -44,7 +44,7 @@ export function applyOutfit(ch, outfit, user) {
   // underwear for modesty when top/bottom are absent — but not under MakeHuman clothes that
   // already cover that part: tight trousers and tops showed the white briefs/bra through them
   const topT = TOPS[o.top], botT = BOTTOMS[o.bottom];
-  const worn = ch.body.isMH ? mhWorn(ch.body, o.wear) : { legs: false, chest: false, skirt: false };
+  const worn = ch.body.mh ? mhWorn(ch.body, o.wear) : { legs: false, chest: false, skirt: false };
   const under = worn.skirt ? '#2e2a2a' : '#ece6dc'; // under a MakeHuman skirt or dress: dark, not white
   if ((!botT || botT === 'skirt' || botT === 'dress') && (!worn.legs || worn.skirt)) add('briefs', { color: under });
   if (!topT && botT !== 'dress' && fem && !worn.chest) add('bra', { color: under });
@@ -60,7 +60,7 @@ export function applyOutfit(ch, outfit, user) {
   if (shoeT) { add('socks', { color: '#f1efe9' }); add(shoeT, { color: o.shoeColor }); }
   // hair
   const hc = user.hairColor || '#151010';
-  if (ch.body.isMH) {
+  if (ch.body.mh) { // MakeHuman hair and clothes fit both the MakeHuman and the GNM body
     setMHHair(ch.body, user.hair || 'short', hc);
     hideCovered(ch);
     const outfitNow = ch.outfit = { ...o };

@@ -71,7 +71,7 @@ export class Shot {
       if (ch.source === 'glb') return { skipped: 'imported GLB (re-import it by hand)', name: ch.user?.name };
       const p = ch.group.position;
       return pack({
-        name: ch.user.name, body: ch.body.mh ? 'realistic' : 'procedural', preset: ch.user.preset, user: ch.user, outfit: ch.outfit,
+        name: ch.user.name, body: ch.body.isGNM ? 'gnm' : ch.body.mh ? 'realistic' : 'procedural', preset: ch.user.preset, user: ch.user, outfit: ch.outfit,
         position: [p.x, p.z], heading: THREE.MathUtils.radToDeg(ch.heading), path: ch.path, state: ch.state || 'idle',
         gesture: ch.loco.gesture || null, act: ch.loco.act || null, actPhase: ch.loco.act && Number.isFinite(ch.loco.actPhase) ? ch.loco.actPhase : undefined, walkStyle: ch.walkStyle || null, seat: ch.seated ? true : undefined,
         expression: ch.body.face?.expression || null, talk: ch.body.face?.talk || 0,

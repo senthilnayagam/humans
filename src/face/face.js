@@ -1,4 +1,4 @@
-// Face rig for the MakeHuman body: ARKit-style blendshapes on a separate head mesh (so only the
+// Face rig for the MakeHuman and GNM bodies: ARKit-style blendshapes on a separate head mesh (so only the
 // face carries morph data), matching shapes on teeth / tongue / brows / lashes, eye bones for
 // gaze, automatic blinks, expression presets and live capture input (capture.js).
 import * as THREE from 'three';
@@ -109,7 +109,7 @@ export function splitHead(surf, shapes, QV, nBody) {
   g.computeBoundingSphere();
   return { headGeo: g, bodyIndex: new Uint32Array(bodyIdx) };
 }
-function faceNormals(P, idx, n) {
+export function faceNormals(P, idx, n) {
   const N = new Float32Array(n * 3);
   for (let f = 0; f < idx.length; f += 3) {
     const a = idx[f] * 3, b = idx[f + 1] * 3, c = idx[f + 2] * 3;
@@ -205,7 +205,7 @@ export class FaceRig {
       if (!bone) continue;
       let yaw = 0, pitch = 0;
       for (const [n, [y, p, side]] of Object.entries(LOOK)) if (side === S) { const v = this.get(n); yaw += y * v; pitch += p * v; }
-      bone.quaternion.setFromEuler(new THREE.Euler(pitch * 0.45, yaw * 0.6, 0, 'YXZ'));
+      bone.quaternion.setFromEuler(new THREE.Euler(pitch * 0.45 * (b.gaze ?? 1), yaw * 0.6 * (b.gaze ?? 1), 0, 'YXZ'));
     }
   }
 }

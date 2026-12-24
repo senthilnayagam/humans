@@ -187,10 +187,10 @@ export function mountFactory(app) {
       const worn = new Set(ch?.outfit?.wear || []);
       const slots = {};
       for (const c of catalog) (slots[c.slot] ||= []).push(c);
-      body.innerHTML = `<div class="note">${ch?.body.isMH ? 'Click items to dress the selected character (one per slot; a suit or dress replaces top and bottom).' : 'Select a realistic-body character.'}</div>
+      body.innerHTML = `<div class="note">${ch?.body.mh ? 'Click items to dress the selected character (one per slot; a suit or dress replaces top and bottom).' : 'Select a realistic-body character.'}</div>
         <div class="row"><button class="g" id="fxStrip">Remove all</button><button class="g" id="fxSaveC">⬇ Save costume</button><button class="g" id="fxLoadC">⬆ Load costume</button></div>` +
         Object.entries(slots).map(([s, items]) => `<div class="slot"><h4>${s}</h4><label>tint <input type="color" data-tint="${s}" value="${(ch?.outfit?.tints || {})[s] || '#ffffff'}"></label><div class="grid">${items.map((c) => `<div class="it ${worn.has(c.name) ? 'on' : ''}" data-n="${c.name}" data-s="${s}" title="${c.label}"><img loading="lazy" src="${thumbUrl(c.name)}" onerror="this.style.visibility='hidden'">${c.label.slice(0, 22)}</div>`).join('')}</div></div>`).join('');
-      const apply = (wear, tints) => { const c = app.selected(); if (!c?.body.isMH) return; c.dressUp({ ...c.outfit, top: 'none', bottom: 'none', shoes: 'barefoot', wear, tints }); c.dressed?.then(render); };
+      const apply = (wear, tints) => { const c = app.selected(); if (!c?.body.mh) return; c.dressUp({ ...c.outfit, top: 'none', bottom: 'none', shoes: 'barefoot', wear, tints }); c.dressed?.then(render); };
       body.querySelectorAll('.it').forEach((d) => d.onclick = () => {
         const c = app.selected(); if (!c) return;
         const s = d.dataset.s, n = d.dataset.n, bySlot = Object.fromEntries((c.outfit.wear || []).map((w) => [catalog.find((x) => x.name === w)?.slot, w]));

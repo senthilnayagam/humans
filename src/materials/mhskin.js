@@ -48,6 +48,13 @@ export function makeMHSkinMaterial(u) {
   const g = c.getContext('2d'); g.fillStyle = '#' + skinColor(u.skin ?? 0.5).getHexString(); g.fillRect(0, 0, MASK_SIZE, MASK_SIZE);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = skinSurface(tex);
+  if (u.realSkin !== false && u._hasSkins) paintSkinTexture(tex, c, u); else paint(tex, c, u);
+  return m;
+}
+
+// the skin surface around a colour texture (also used by the GNM body); owns the texture
+export function skinSurface(tex) {
   const m = new THREE.MeshPhysicalMaterial({
     map: tex, roughness: 0.55, metalness: 0,
     sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.55, 0.22, 0.16),
@@ -63,7 +70,6 @@ export function makeMHSkinMaterial(u) {
           normal = bumpN(-vViewPosition, normal, hgt, 0.00025); }`);
   };
   m.customProgramCacheKey = () => 'mhskin1';
-  if (u.realSkin !== false && u._hasSkins) paintSkinTexture(tex, c, u); else paint(tex, c, u);
   // dispose the texture with the material
   const dispose = m.dispose.bind(m); m.dispose = () => { tex.dispose(); dispose(); };
   return m;
