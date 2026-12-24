@@ -445,9 +445,10 @@ window.__drape = () => drapeWorld;
 window.__render = () => { const r = drapeWorld?.showResolved(); renderer.render(scene, camera); r?.(); };
 window.__settings = settings;
 
-const clock = new THREE.Clock();
+const timer = new THREE.Timer();
 renderer.setAnimationLoop(() => {
-  let dt = Math.min(0.05, clock.getDelta());
+  timer.update();
+  let dt = Math.min(0.05, timer.getDelta());
   if (settings.slowmo) dt *= 0.25;
   if (q.get('freeze') === null) {
     factory.player.update(dt);
