@@ -2,6 +2,7 @@
 import { setMHHair, wearClothes, clothesHideMask } from '../body/mhbody.js';
 import { makeGarment, hideCovered } from './garments.js';
 import { makeSkirt, makeLongHair, makePonytail } from '../physics/cloth.js';
+import { simulateMHSkirts } from '../physics/mhcloth.js';
 
 export const TOPS = { none: null, tee: 'tee', 'long sleeve': 'longsleeve', tank: 'tank', sweatshirt: 'hoodie', 'crop top': 'crop' };
 export const BOTTOMS = { none: null, jeans: 'jeans', chinos: 'trousers', shorts: 'shorts', leggings: 'leggings', skirt: 'skirt', dress: 'dress' };
@@ -62,9 +63,20 @@ export function applyOutfit(ch, outfit, user) {
   if (ch.body.isMH) {
     setMHHair(ch.body, user.hair || 'short', hc);
     hideCovered(ch);
-    ch.outfit = { ...o };
+    const outfitNow = ch.outfit = { ...o };
     // MakeHuman clothes (costume factory items), one per slot; hide the skin they cover
-    ch.dressed = wearClothes(ch.body, o.wear || [], { tints: o.tints || {} }).then(async () => hideCovered(ch, undefined, await clothesHideMask(ch.body)));
+    // one outfit at a time, and only the latest: a garment still loading for the previous outfit
+    // would otherwise be put on after this one
+    const stale = () => ch.disposed || ch.outfit !== outfitNow; // removed or changed meanwhile
+    const before = ch.dressed ? ch.dressed.catch(() => {}) : Promise.resolve();
+    ch.dressed = before.then(async () => {
+      if (stale()) return;
+      await wearClothes(ch.body, o.wear || [], { tints: o.tints || {} });
+      hideCovered(ch, undefined, await clothesHideMask(ch.body));
+      if (stale()) return;
+      // MakeHuman skirts and dresses hang on a simulated cloth tube from the hips down
+      for (const c of simulateMHSkirts(ch)) { ch.cloths.push(c); ch.scene?.add(c.mesh); }
+    });
     return;
   }
   const hs = PROC_HAIR[user.hair] || user.hair || 'short';

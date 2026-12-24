@@ -54,6 +54,7 @@ async function spawn(preset, user = {}, outfit = null, slot = chars.length, atta
     const { body, P } = await buildMHBody({ ...u, subdiv: settings.quality === 'fast' || opts.lite ? 0 : 1 });
     ch = new Character({ body, P, colliders: [], user: u, seed: slot + 1, source: 'mh' });
     setupImported(ch);
+    ch.lite = !!opts.lite; // crowd members: no cloth simulation
     if (drapeWorld && !opts.lite) { ch.drapeWorld = drapeWorld; drapeWorld.addCharacter(ch, body.collider); }
     tris = body.main.geometry.index.count / 3;
   } else {
@@ -442,6 +443,7 @@ window.__advance = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { factory.pl
 // awaits each cloth step (the WebGPU solver is asynchronous): for tests and captures
 window.__advanceAsync = async (sec) => { for (let t = 0; t < sec - 1e-9; t += 1 / 60) { const h = Math.min(1 / 60, sec - t); factory.player.update(h); factory.crowd.update(h); for (const ch of chars) ch.update(h); separateCharacters(chars); pw.step(h); await drapeWorld?.step(h); } };
 window.__drape = () => drapeWorld;
+scene.onBeforeRender = () => { for (const ch of chars) for (const c of ch.cloths) c.beforeRender?.(); };
 window.__render = () => { const r = drapeWorld?.showResolved(); renderer.render(scene, camera); r?.(); };
 window.__settings = settings;
 

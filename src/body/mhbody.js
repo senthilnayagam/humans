@@ -418,17 +418,19 @@ export async function attachProxy(body, cat, name, opts = {}) {
       for (let j = 0; j < 4; j++) { const sw = A.skinWeight[r * 4 + j]; if (sw) { const b = A.skinIndex[r * 4 + j]; acc.set(b, (acc.get(b) || 0) + w * sw); } }
     }
     for (let c = 0; c < 3; c++) vp[i * 3 + c] += P.off[i * 3 + c] * sc[c];
-    const top = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4); let t = 0; for (const [, w] of top) t += w;
+    // the fitting's barycentric weights can be slightly negative (extrapolated points); a negative
+    // skin weight flings the point outward when the joint bends, so keep only positive ones
+    const top = [...acc].filter(([, w]) => w > 0).sort((a, b) => b[1] - a[1]).slice(0, 4); let t = 0; for (const [, w] of top) t += w;
     top.forEach(([b, w], j) => { vsi[i * 4 + j] = remap[b]; vsw[i * 4 + j] = w / (t || 1); });
     if (!top.length) { vsi[i * 4] = body.mh.head; vsw[i * 4] = 1; }
   }
   // garments are often sewn from panels whose seam vertices sit on top of each other but get
   // skinned a little differently, so seams open into slits when the body moves: weld them
-  // (exactly: same position and weights). Vertices a little apart (≤ 3 mm — panels that overlap
+  // (exactly: same position and weights). Vertices a little apart (≤ 6 mm — panels that overlap
   // at a seam, e.g. the inner leg of trousers) keep their position but share skin weights, so the
   // seam can't pull open into a hole when the legs spread (sitting, kneeling).
   if (assetCat === 'clothes') {
-    const cell = 0.003, grid = new Map(), key = (a, b, c) => a + ',' + b + ',' + c;
+    const cell = 0.006, grid = new Map(), key = (a, b, c) => a + ',' + b + ',' + c;
     for (let i = 0; i < nv; i++) {
       const x = vp[i * 3], y = vp[i * 3 + 1], z = vp[i * 3 + 2], gx = Math.floor(x / cell), gy = Math.floor(y / cell), gz = Math.floor(z / cell);
       let j = -1, best = cell * cell;

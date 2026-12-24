@@ -287,7 +287,14 @@ export function snapshotRestPose(ch) {
     ch.body.hairDyn?.reset();
     ch.update(0);
   }
+  // a MakeHuman skirt drawn by the cloth simulation is cut out of its garment: export it whole
+  const whole = new Map((ch.cloths || []).filter((c) => c.fullIndex).map((c) => [c.garment.geometry, c.fullIndex]));
   snap.traverse((o) => {
+    if (whole.has(o.geometry)) {
+      const index = whole.get(o.geometry);
+      o.geometry = o.geometry.clone(); o.geometry.setIndex(index.clone());
+      (snap.ownedGeometries || (snap.ownedGeometries = [])).push(o.geometry);
+    }
     o.userData = {}; // no runtime data in GLB extras
     if (o.morphTargetInfluences) o.morphTargetInfluences.fill(0);
     // export the full body, not the copy with faces hidden under clothes

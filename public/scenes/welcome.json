@@ -49,7 +49,7 @@
     "shoes": "barefoot",
     "stripe": false,
     "wear": [
-     "toigo_halter_dress_knee_length",
+     "toigo_camisole_dress_with_full_skirt",
      "toigo_ballet_flats"
     ],
     "tints": {}
@@ -59,16 +59,16 @@
     0.2
    ],
    "heading": 38,
-   "expression": "laugh",
-   "talk": 0,
+   "expression": "smile",
+   "talk": 0.9,
    "gesture": null,
-   "act": "laugh",
+   "act": "talk",
    "walkStyle": null,
    "state": "idle",
    "path": {
     "type": "still"
    },
-   "actPhase": 0.2
+   "actPhase": 0.3
   },
   {
    "body": "realistic",
@@ -113,16 +113,16 @@
     0.65
    ],
    "heading": -58,
-   "expression": "smile",
-   "talk": 0.9,
+   "expression": "laugh",
+   "talk": 0,
    "gesture": null,
-   "act": "talk",
+   "act": "laugh",
    "walkStyle": null,
    "state": "idle",
    "path": {
     "type": "still"
    },
-   "actPhase": 0.5
+   "actPhase": 0.1
   },
   {
    "body": "realistic",

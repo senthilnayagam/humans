@@ -226,9 +226,12 @@ export class DrapeGarment {
     const pos = this.mesh.geometry.attributes.position.array;
     const start = new Float32Array(this.n * 3);
     const p = new THREE.Vector3(), q = new THREE.Vector3();
+    const own = this.spec.startPositions?.(); // a garment that knows its shape in the current pose
+    if (own) start.set(own);
     for (let i = 0; i < this.n; i++) {
       p.fromArray(this.bind, i * 3);
       q.copy(p).applyMatrix4(M).toArray(pos, i * 3);
+      if (own) continue;
       if (toBind) p.applyMatrix4(toBind);
       const pin = this.pins[i % this.cols] || this.pins[0];
       skinPoint(sk, p, pin.si, pin.sw, q).toArray(start, i * 3);

@@ -271,7 +271,7 @@ export class Character {
     this.scene = scene; this.pw = pw;
     scene.add(this.group);
     if (pw) { this.proxies = new ProxySet(pw, this, (ch, ball, bone) => this.onHit?.(ch, ball, bone)); this.ragdoll = new Ragdoll(pw, this); }
-    for (const c of this.cloths) scene.add(c.mesh);
+    for (const c of this.cloths) { scene.add(c.mesh); if (c.lower) scene.add(c.lower); }
   }
   dressUp(outfit) {
     applyOutfit(this, outfit, this.user);
