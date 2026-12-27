@@ -1,0 +1,42 @@
+{
+  "name": "@muonium/humans",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "description": "Seeded procedural humans, locomotion and railway crowds for Three.js",
+  "files": [
+    "src",
+    "NOTICE"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.js",
+    "./glb": "./src/glb.js",
+    "./clips": "./src/clips.js",
+    "./cloth": "./src/cloth.js",
+    "./ragdoll": "./src/ragdoll.js",
+    "./procedural": "./src/detail.js",
+    "./animation": "./src/animation.js"
+  },
+  "peerDependencies": {
+    "three": "0.188.x",
+    "cannon-es": "^0.20.0"
+  },
+  "peerDependenciesMeta": {
+    "cannon-es": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "three": "0.188.0",
+    "cannon-es": "0.20.0",
+    "esbuild": "^0.25.0",
+    "playwright": "^1.63.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node scripts/build.mjs",
+    "browser": "node scripts/browser.mjs",
+    "inventory": "node scripts/inventory.mjs"
+  }
+}

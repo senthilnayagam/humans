@@ -1,0 +1,3451 @@
+{
+  "policy": "All listed files excluded. No bundled dependencies. Hidden identity data excluded from scan. dist duplicates build inputs.",
+  "groups": {
+    "public/mocap": "Mixamo converted, project only per NOTICE",
+    "mocap/": "Mixamo originals, restricted",
+    "public/mh": "MakeHuman and MPFB, CC0 per NOTICE, verify per pack",
+    "public/gnm": "Google GNM derivatives, Apache 2.0 per NOTICE, preserve license and changes, verify added maps",
+    "public/nedo": "NeDO checkpoint, training sources unresolved",
+    "src/vendor": "three-drape and NeDO, Apache 2.0, preserve vendor notices",
+    "public/hair": "Style thumbnails, origin unverified",
+    "public/scenes": "App welcome scene, check linked content",
+    "Soundstage-docs": "Separate reference project, rights unverified",
+    "renders": "Rendered output, review likeness and source rights",
+    "Claude outputs": "Reference media and FBX, rights unverified",
+    "patches": "Historical patch, may embed restricted data",
+    "mocap-clips": "Restricted motion patch",
+    "docs": "Project illustration, rights unverified"
+  },
+  "assets": [
+    {
+      "file": "docs/humans.jpg",
+      "bytes": 277443,
+      "sha256": "33b7249c072881946d44f5ed08dd2551353f058749480f4540ecb86bb338699d",
+      "origin": "docs"
+    },
+    {
+      "file": "package-lock.json",
+      "bytes": 62635,
+      "sha256": "bab97138c5bc06e70c06ca71f4044a955d1f69eb0a8c151821c459ad186a6f56",
+      "origin": "Project configuration or fixture"
+    },
+    {
+      "file": "package.json",
+      "bytes": 791,
+      "sha256": "8d5cee9970f7fcfa2948120a12cd6674214c9ba22488c8d28347607f2c47ad7d",
+      "origin": "Project configuration or fixture"
+    },
+    {
+      "file": "public/gnm/LICENSE",
+      "bytes": 12823,
+      "sha256": "ba12fffb7f905c67daa3e0d9656e8638d3a0d0eee70862ec17da7db429be19f0",
+      "origin": "public/gnm"
+    },
+    {
+      "file": "public/gnm/beard_masks.png",
+      "bytes": 182107,
+      "sha256": "f04cc7fb7228b8f61987c95cbf8c4de22eb5c23d72af319cd362e87c6195bf38",
+      "origin": "public/gnm"
+    },
+    {
+      "file": "public/gnm/body.bin",
+      "bytes": 4220378,
+      "sha256": "f42f13ff47ae5cc83ecdb440e3919762af54b8308b494cdf93ac64c6bae14e8f",
+      "origin": "public/gnm"
+    },
+    {
+      "file": "public/gnm/body.json",
+      "bytes": 23220,
+      "sha256": "6d4b1ad95a1c1b0909724076e30db73e356c3b3764c8d59ddf8d66851048af69",
+      "origin": "public/gnm"
+    },
+    {
+      "file": "public/gnm/landmarks.bin",
+      "bytes": 289609,
+      "sha256": "6e176a1a56f2c7d69362f09014222a63575bf3d60749fe9e6fd2f5f4d0b135cc",
+      "origin": "public/gnm"
+    },
+    {
+      "file": "public/gnm/landmarks.json",
+      "bytes": 18576,
+      "sha256": "c25cff63fdd802d0b603b50a020f3533a81cc0afee3876defa40358d38709b8b",
+      "origin": "public/gnm"
+    },
+    {
+      "file": "public/gnm/mhfit.bin",
+      "bytes": 224931,
+      "sha256": "39682b233fb61fbc83368445ce1e04561e931ce8aface85b4d8c1556420fec12",
+      "origin": "public/gnm"
+    },
+    {
+      "file": "public/gnm/skin_masks.png",
+      "bytes": 55935,
+      "sha256": "fda4af09a19a73bd213de69d28d6499289cac7e866eaa07daf6bda7c1f47152a",
+      "origin": "public/gnm"
+    },
+    {
+      "file": "public/hair/curls.jpg",
+      "bytes": 3897,
+      "sha256": "08452ba97b4145cb1603448a533b3dac715120244c4ce57829be977a483ee5b4",
+      "origin": "public/hair"
+    },
+    {
+      "file": "public/hair/fringe.jpg",
+      "bytes": 3722,
+      "sha256": "1bd2d75639abc0d83b084d0e2ad8fa7149d69227c944703c174fffa6f2d3f839",
+      "origin": "public/hair"
+    },
+    {
+      "file": "public/hair/long-fringe.jpg",
+      "bytes": 3266,
+      "sha256": "c92d7b74157a9c3abc16d9fac5a664066b9e917126c1f008678a404c3e3e0ed8",
+      "origin": "public/hair"
+    },
+    {
+      "file": "public/hair/parted.jpg",
+      "bytes": 3543,
+      "sha256": "c50582c3e0d274e75a7d5e7d91074156590e5f439a9efcea573357f8efb80575",
+      "origin": "public/hair"
+    },
+    {
+      "file": "public/hair/straight.jpg",
+      "bytes": 3375,
+      "sha256": "fb27b2da369cd8ee7cd4c0ff91968a7bea3c77ba14018a2cbcecced5c6a597db",
+      "origin": "public/hair"
+    },
+    {
+      "file": "public/hair/swept.jpg",
+      "bytes": 3492,
+      "sha256": "a143eebe52a668e20e7cfb2b28ce3159dc6529bea9a3a0a7b32f5e5a5fddc181",
+      "origin": "public/hair"
+    },
+    {
+      "file": "public/hair/updo.jpg",
+      "bytes": 2871,
+      "sha256": "41f2198cea0642c4a96c1c5c2dc73418659a776ead3267528bb7d05a467fed60",
+      "origin": "public/hair"
+    },
+    {
+      "file": "public/hair/waves.jpg",
+      "bytes": 3811,
+      "sha256": "433d8ea233f52fe0b7eaee6a45261b783a011c5d3ea0a6603c0871032978c970",
+      "origin": "public/hair"
+    },
+    {
+      "file": "public/mh/assets/clothes-aethelraed_flapper_dress-thumb.jpg",
+      "bytes": 1609,
+      "sha256": "6eb42c4eac414bf3cce69dd13e2a5bd926ae93b878271c5986ca64b9d5c243ec",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-aethelraed_flapper_dress.bin",
+      "bytes": 210836,
+      "sha256": "b01688b726f74c1e5a83608e8911e0de6e7cc0fbcb90520de0651ffbe76a6b63",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-aethelraed_flapper_dress.jpg",
+      "bytes": 87006,
+      "sha256": "b119a869f68394779b391cf73068b7a8b292ab67f102e9cd0791bf5a2023f830",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-aethelraed_unraed_cloche_hat-thumb.jpg",
+      "bytes": 2291,
+      "sha256": "3f9dc333e19ed97c9dbbd08fa9fb4dfa624a279ca7792c73f283328c9e0525c2",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-aethelraed_unraed_cloche_hat.bin",
+      "bytes": 15256,
+      "sha256": "33a69067a6312c27d1973311c3eb8496cd0e962f0aeb8feb7906ebbdec6f6b1e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-aethelraed_unraed_cloche_hat.jpg",
+      "bytes": 61771,
+      "sha256": "74f26d02db9767208cee66d4ecb38608ed5dc4fddfcf862c204189e8caffe803",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_cargo_pants-thumb.jpg",
+      "bytes": 1439,
+      "sha256": "87a81cc3b631f0ecca36bed896ee62d6b33fb691f70e2eaed0b6518032f28438",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_cargo_pants.bin",
+      "bytes": 6527,
+      "sha256": "999589ca761c59c864c4b4f8329e54b451253f4f94ee9b5f5c8cb424dcd1c727",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_cargo_pants.webp",
+      "bytes": 9684,
+      "sha256": "b6920625f93ccfec94b8ea25a607f2f042bf9eda8f98f8ce2270799b74d8446c",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_floppy_overknee_shoes-thumb.jpg",
+      "bytes": 1383,
+      "sha256": "68e820f0b4378d762a7f4203627bc5cf5f1686f08de684c1dd6af6e948226b19",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_floppy_overknee_shoes.bin",
+      "bytes": 53885,
+      "sha256": "d0d16300d0950e3a6521248f087f865dac2f5280706d3ff35b83d2f70eda10c0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_floppy_overknee_shoes.webp",
+      "bytes": 10974,
+      "sha256": "e034818fd9efb773aef8244b8bdbc47ca6461fcede6d41166fe5cb2f827c0f41",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_jeans_shorts-thumb.jpg",
+      "bytes": 1460,
+      "sha256": "9037221bff8512bccee862d4857db93afb39a0eab4ef32f1b95365f87f0962c4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_jeans_shorts.bin",
+      "bytes": 8991,
+      "sha256": "45f903339b7e9d78ecb1ea349e1208c2974fae1312c527494e8319d479ab8cae",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_jeans_shorts.webp",
+      "bytes": 8794,
+      "sha256": "7c1e2149154484f3149ebe6e46ea74b0bf89a15884cb5588bc2a620daecbd331",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_t-bar-thumb.jpg",
+      "bytes": 1144,
+      "sha256": "9c07b3fcf7b75c13f944de6283211a47f5b82d15e185b04a8e1d2dcd85d7434d",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_t-bar.bin",
+      "bytes": 17085,
+      "sha256": "d94c0cdb14876bc25ae6ad80745e059e5f2903b7b904820a35161ebb587e3bff",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-cortu_t-bar.jpg",
+      "bytes": 17996,
+      "sha256": "cb07943f657d08a91a5a93c27dac77ff10b2b3176878e4a908d86dfe7055b413",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_1-thumb.jpg",
+      "bytes": 2183,
+      "sha256": "4518995d7d7696010f1f16e727fda9dcb1468d458d15098e5c8258e568bfbdaf",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_1.bin",
+      "bytes": 46993,
+      "sha256": "61c0c7c9e8aee911fde4ef8b9a7f66774b8a5f4346fd091bc11211278f522102",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_1.webp",
+      "bytes": 11994,
+      "sha256": "dbdf1285186ce4baf4797a204c0bfb36d3a9851ce8e8d5950a5047d8b25fee3b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_2-thumb.jpg",
+      "bytes": 1983,
+      "sha256": "a9638bbab5ddfcad4f5ef0aef9f5f9ec71af6f5d61a5c4da82868329bef3d655",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_2.bin",
+      "bytes": 38646,
+      "sha256": "625ae869de29397de1de6128a82d128bc4c09da3ad889dd9708cabe1ca0ee62c",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_2.webp",
+      "bytes": 11528,
+      "sha256": "6d31d1d6956fb3b9ad34c5b349d1896cd9f278566f9a35abff11152985c781a3",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_3-thumb.jpg",
+      "bytes": 1807,
+      "sha256": "1b68609329153cc8ff7e5e7ccd9ea911d3faf91099ff4cc884357444971bf515",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_3.bin",
+      "bytes": 38748,
+      "sha256": "368c4505e8bcf433a2a1028f6db5a1bb0dc480d41182c39b3b739f5378384039",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_3.webp",
+      "bytes": 10056,
+      "sha256": "e072d4578b65da96f394495e2ec5df35dfd08120b3c56637c470955fdca2a265",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_4-thumb.jpg",
+      "bytes": 1999,
+      "sha256": "c44687202e97cbc771ef465904d98a0fd90dc6703de387fac6ffd6f328efd839",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_4.bin",
+      "bytes": 38586,
+      "sha256": "d4af6b075d82d63fb1e0b91b58ca322719ca2b529753b91c59896b37035f86df",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_4.webp",
+      "bytes": 11916,
+      "sha256": "93dceef7d0fe08f85858a745d5722a93c24f113439d71a4091c197e648fec204",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_5-thumb.jpg",
+      "bytes": 1980,
+      "sha256": "b8f7d902806181bda1406ae2bd7d73a991c82fcca2761bf061e9dc233087ef55",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_5.bin",
+      "bytes": 166232,
+      "sha256": "ec46fcdbb9fc772593f6f718bccebe9df0690913d032a84edfb3eb384d6ee9d5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_hero_boots_5.webp",
+      "bytes": 13226,
+      "sha256": "5cbce1700a2353dd8e14b5485fbc0bc3f1b5e49688fdb809fde543b09173a101",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_1-thumb.jpg",
+      "bytes": 1372,
+      "sha256": "938c8e3a21f08d2f523aa7ec08b12ca1065cebc0daae4e7a6db463f7435ee6be",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_1.bin",
+      "bytes": 66510,
+      "sha256": "14810af97aac5cae54251bd83b409e26b7a325da96c16f2c6b7340428585c3e8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_1.webp",
+      "bytes": 8792,
+      "sha256": "c357c74a6dcb880e035731824dcaca503f05ff525727304ab7e071bcd1dd22ea",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_2-thumb.jpg",
+      "bytes": 1707,
+      "sha256": "abbb74e3c1a794182d75de17d2c21154821189c62e55e1288de1c3edb98e0af6",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_2.bin",
+      "bytes": 44619,
+      "sha256": "927568a8c4ad8d8e13669e74279c8f180c2abc2e406c0f3204f8a990768091ee",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_2.webp",
+      "bytes": 10760,
+      "sha256": "6959fef317b9c3f799a2ec7642faa3966e0ee5c6a30d11ee7da6bf4100d182b2",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_3-thumb.jpg",
+      "bytes": 2023,
+      "sha256": "d1f60f469771edbe13300cc3b869e5f89b7896a151df01cae2266289bce730b5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_3.bin",
+      "bytes": 44339,
+      "sha256": "34a47d93b886eaf3550316b299e0afc645bcc98f5541b40e69e27f010fd46a80",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_3.webp",
+      "bytes": 11342,
+      "sha256": "76c646c75b62d2657e8cf42dbc747962afb0a7b58a4a1c090f6f6c13f429a416",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_4-thumb.jpg",
+      "bytes": 1984,
+      "sha256": "b11c42b0286b80a2d852663f93303a29d28bd6408ba0f1a4bfc7855c461b4c99",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_4.bin",
+      "bytes": 33127,
+      "sha256": "75d0eb227e7cc7ad2b5c47d16afb00b196757c18fa03990645bf1faa8e2b41f7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-culturalibre_heroine_boots_4.webp",
+      "bytes": 15254,
+      "sha256": "e037526960358cd1843a02e1c880b7aa363305aa570608cfc1dee41c174cf57d",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-elvs_crude_t-shirt_male-thumb.jpg",
+      "bytes": 1922,
+      "sha256": "53fe95718ff348d5a1d33097decfc185dd447dfe761e016c866667b9bfaf5635",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-elvs_crude_t-shirt_male.bin",
+      "bytes": 36661,
+      "sha256": "966ce12f74698bd048a75b67a8946008d4b42a89e853773ac3a90b6c8d734e5f",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-elvs_crude_t-shirt_male.jpg",
+      "bytes": 11294,
+      "sha256": "8225f397be1c51082c88a2ba6d7058539cda13365582218d826c54b1870e1bf3",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-fedora01-thumb.jpg",
+      "bytes": 1301,
+      "sha256": "f86cfc913f90f8d19693c6b6e9d5a234d362a20221f48f35f82cc7bc01d546c0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-fedora01.bin",
+      "bytes": 20591,
+      "sha256": "ec6201071bc0a8fe52cb6491533eae43b344c9f2b1526b24b44e0886e86861a8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-fedora01.jpg",
+      "bytes": 61023,
+      "sha256": "08a4223280416be34a7d5b1f5dd7fde2b6ca1ac11ff45dcbb1181bc6a9a100b7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-fedora_cocked-thumb.jpg",
+      "bytes": 1379,
+      "sha256": "6bcadbb83ee10cdeb2f0166414ea03eea7092a2775ce5a68a72a0c9926c78deb",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-fedora_cocked.bin",
+      "bytes": 20659,
+      "sha256": "06e0ae51cfa92168d02c3933808b8d8bb5b156c378cb12c889b878bb011ee2bb",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-fedora_cocked.jpg",
+      "bytes": 61023,
+      "sha256": "08a4223280416be34a7d5b1f5dd7fde2b6ca1ac11ff45dcbb1181bc6a9a100b7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_casualsuit01-thumb.jpg",
+      "bytes": 1598,
+      "sha256": "585491ce65850d3205c9f35e522c9cc27eb4742f77f6cfdefb6a9918d7bcde50",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_casualsuit01.bin",
+      "bytes": 78074,
+      "sha256": "ac62fe46ae775c68cbf9037fcacd30e94fad77eefbc25898bdfddf4100aae339",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_casualsuit01.jpg",
+      "bytes": 41599,
+      "sha256": "b80b65a7ecee54b8645c0ef8df82e85f20f56f4818ef0f991aa0e233cc045ffa",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_casualsuit02-thumb.jpg",
+      "bytes": 1984,
+      "sha256": "9eef478d6916073e61ad9184f1523d6729eaad447fe378a2cdaaa596fe7f2800",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_casualsuit02.bin",
+      "bytes": 95113,
+      "sha256": "76f89dc91143bb88feec995da7aeab8c929dd6dd79bdb5328367d7bf2c11ee1d",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_casualsuit02.jpg",
+      "bytes": 50373,
+      "sha256": "ba174ea195b45fbd2a3088338b2ec3fb29a46c317830ddbfa15d57efef2d1c4e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_elegantsuit01-thumb.jpg",
+      "bytes": 1644,
+      "sha256": "a3317492047e31a662d87b32a9e0230c720352b2b4fc01ed119b914a811a4c92",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_elegantsuit01.bin",
+      "bytes": 75989,
+      "sha256": "fb0003058736508a7fee0ccaa883ab981f61a428c01210f654aeb73fa77f1ac4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_elegantsuit01.jpg",
+      "bytes": 38798,
+      "sha256": "06da37fd338c4341bb4ec97a347fa7b116be8eef93bdae36ddcd3c3f566b7b45",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_sportsuit01-thumb.jpg",
+      "bytes": 1470,
+      "sha256": "2eef39ffcf3919fda073fb3559cb484f075e49315eec4ce70693fe6789e8c1d8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_sportsuit01.bin",
+      "bytes": 63779,
+      "sha256": "2f81b2be575333e9a7564c7497f7d5a5e7f76d37a5d88bb2625a8e65d8e0d2b8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-female_sportsuit01.jpg",
+      "bytes": 30127,
+      "sha256": "1f99c64bea631feab26be645491586b58bf93f7c17b6990f67ed254d79e1aed3",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-frankyaye_glasses_library_male-thumb.jpg",
+      "bytes": 1069,
+      "sha256": "11eff8d614858b3971a7e226ee52c4548d3a3e8795a28f2d76ef808d0e796436",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-frankyaye_glasses_library_male.bin",
+      "bytes": 27065,
+      "sha256": "2cf207a93064df123fb50e3db406af4787d92364cfa4300b34a2923cb07048d5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-frankyaye_glasses_library_male.webp",
+      "bytes": 1638,
+      "sha256": "aed10bb2c90bee66a704fa2b9d556fe151aee02f5c303cc230d6d68a44f1d2e2",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-frankyaye_mini_skirt_01-thumb.jpg",
+      "bytes": 1680,
+      "sha256": "24e81ca8246dc3117c51786910c6e699f43f0f8a4b1f93d663671246a93c43ef",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-frankyaye_mini_skirt_01.bin",
+      "bytes": 26682,
+      "sha256": "41145bb66e7bd5570efd8a3492e66a5afc79d3d0db84ad6d87183663c93e9f8a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-frankyaye_mini_skirt_01.webp",
+      "bytes": 24020,
+      "sha256": "7c30ed57954fba64d7d477cac19b5636f6930964eb5c7f4e7d39e9c4c92085b7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-frankyaye_mini_skirt_02-thumb.jpg",
+      "bytes": 2028,
+      "sha256": "fee27d988828c21b94b011c7cd53b26afe03dac2b0c3d5f8fcca48213f42e3c0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-frankyaye_mini_skirt_02.bin",
+      "bytes": 41714,
+      "sha256": "d6151c2bb76788c17b69bb634d9afc1f6cb34491a360e71c7a300fc5c8088fb6",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-frankyaye_mini_skirt_02.webp",
+      "bytes": 24020,
+      "sha256": "7c30ed57954fba64d7d477cac19b5636f6930964eb5c7f4e7d39e9c4c92085b7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-grinsegold_uncle_joshis_hat-thumb.jpg",
+      "bytes": 1351,
+      "sha256": "7bbd7d87c68755904fff4a300d6eb2408b41552d31a22f1f70eb0231c4353105",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-grinsegold_uncle_joshis_hat.bin",
+      "bytes": 129690,
+      "sha256": "ea31c5180f5e80097bba8574199c9dfdf6a24c4ee9123c0aabe22a0990ca4bd5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-grinsegold_uncle_joshis_hat.webp",
+      "bytes": 74332,
+      "sha256": "3e42ca5bb7e090e72c9fed8289606b267796c522cb5d5ad6d9c54872b5d7318b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-joepal_crude_t-shirt_female-thumb.jpg",
+      "bytes": 1894,
+      "sha256": "000f8331687a10e9b79a714b2029229bd5b542a934a382724419ff0f070643d9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-joepal_crude_t-shirt_female.bin",
+      "bytes": 36494,
+      "sha256": "38a0cfe4eac26ed2c778da671f549c63a892d21581f15b2e7274f8792e8e26b0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-joepal_crude_t-shirt_female.jpg",
+      "bytes": 12227,
+      "sha256": "d3ef4b56bf243e3d647ef8a4fe135bf4c4e996e343ca7075abe463e48abf8256",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-jujube_newsboy_cap-thumb.jpg",
+      "bytes": 1628,
+      "sha256": "77fdce7ff67253ad99438c585e4bde083812c7d96e61de6bd1ab8768a5a71b61",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-jujube_newsboy_cap.bin",
+      "bytes": 16496,
+      "sha256": "38f16ccc06ef09b452380f82ad32695844c9330781c9a5aecb3653b78ee85348",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-jujube_newsboy_cap.webp",
+      "bytes": 52202,
+      "sha256": "c7f22a1f968690dd0f66562956e78ed5e36236d627e267ee6539128eb4119677",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-kwnet_at_optical_glasses-thumb.jpg",
+      "bytes": 1368,
+      "sha256": "8f3656be333894b16db681e2148531da57509ce50325b4cce24460d222879a33",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-kwnet_at_optical_glasses.bin",
+      "bytes": 77165,
+      "sha256": "9bd65e694d08f5db11e09466e0b0b29ffce5963d93a88ed186dc00971da622a4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-kwnet_at_optical_glasses.webp",
+      "bytes": 918,
+      "sha256": "c5a9f8e329e1431210a02e7c451c1850b2a038f49cba19cd5218093a8f18f7ec",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit01-thumb.jpg",
+      "bytes": 1644,
+      "sha256": "7999f3490aed956b75bc71634f32e962a5c22faf7fb2d5cac0ee5c24b0cb7bc5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit01.bin",
+      "bytes": 273990,
+      "sha256": "2fbf2916aba279d4f23a05962461775ca711e7ce781f69ce3760fa523e986c20",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit01.jpg",
+      "bytes": 26612,
+      "sha256": "ad08d124c8d0df04957a95dd7cd14aa4ef110dbce77e08afdae969f279e648df",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit02-thumb.jpg",
+      "bytes": 1711,
+      "sha256": "127e383c75f6c415cb6918b465cafa4ff498818c48a92db8bc8423f947b047d8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit02.bin",
+      "bytes": 74502,
+      "sha256": "976061841d18ae8831d8d1c10ab1d47b25d25381327b746e8dbf3bbb788f6dbe",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit02.jpg",
+      "bytes": 32288,
+      "sha256": "8e3aa85dfedb97532ac874ad2cb480a48e8e98d1323a82ef58019c785d5e4271",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit03-thumb.jpg",
+      "bytes": 1638,
+      "sha256": "16790e7c60dd347ee36a8641608aec048c1d8a9220b27d0c6d5835197f564333",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit03.bin",
+      "bytes": 88753,
+      "sha256": "79a44fe0e570635a38a0f691fe26a78cf046daa1c82ff8fbdd4ecace0871ee83",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit03.jpg",
+      "bytes": 58038,
+      "sha256": "ce3d70188567593e1cad710ea245e6ce599fa180786f66dc9ade0f47d4146a99",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit04-thumb.jpg",
+      "bytes": 1587,
+      "sha256": "8fc90d2c9615e3b9803a5d5818bd61c83917e9fec3f8d1718cc2d2860b502e24",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit04.bin",
+      "bytes": 59594,
+      "sha256": "8bbc95b7dbc4b07cb3625fbff1ffac01dd4cd2d1329d34c869e37069369190a2",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit04.jpg",
+      "bytes": 31113,
+      "sha256": "29aea117a553a41bcbfa1e69e91e41c0d360e6c1ad0396079833eb98e0c7cc0b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit05-thumb.jpg",
+      "bytes": 1655,
+      "sha256": "e3acebf879c9f33fdd63a83f9e959d5369dbc74d9b4fc0a72c39ff098998feca",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit05.bin",
+      "bytes": 108317,
+      "sha256": "8b558417347190ef281d27375dad2973516bda1831cd6e26a56cdea21a305ca4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit05.jpg",
+      "bytes": 35349,
+      "sha256": "d70464835d9eec3af377e0a5ddff8435c8b6161b8b34dad71ab76cc2c540cb63",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit06-thumb.jpg",
+      "bytes": 1644,
+      "sha256": "6dacc224923b531d6550f18b7ba9f2071f466c887af2bc6621d5f9270c98f306",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit06.bin",
+      "bytes": 127982,
+      "sha256": "93aafc2e5d3301456592d8fc633aa8b7bd9b0440ace2891f7f9710f091ee1f0e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_casualsuit06.jpg",
+      "bytes": 25436,
+      "sha256": "bd3ff90cdb4a461c2d5a0907ee81f3c110ae8321ac012a14230cb1cd1e3ca563",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_elegantsuit01-thumb.jpg",
+      "bytes": 1494,
+      "sha256": "2eba6849ee11fe15e911b1195f7b6f1e0f4035685fac699f580bca02da8ee151",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_elegantsuit01.bin",
+      "bytes": 250318,
+      "sha256": "77c63b636067fdd611aa642a6953239838166614d3d0b98fef1477e0932711e5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_elegantsuit01.jpg",
+      "bytes": 15338,
+      "sha256": "0a66367e243e3397eb6e16895c9739f7e33bb85c533800040d2a69ecebc946fb",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_worksuit01-thumb.jpg",
+      "bytes": 1825,
+      "sha256": "7944d6ada351a03b697011bc21feb937bfccc78007056e6cf20b71b0154b0d5d",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_worksuit01.bin",
+      "bytes": 126496,
+      "sha256": "0cc84ffe321e048edbaebed7c54e7b2aa99474e4a3bc5d42dc2b2640ae83b14a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-male_worksuit01.jpg",
+      "bytes": 40205,
+      "sha256": "d7dda7b7ab35f6a68381ba870196911359b98a3e3751ff3a84b21d0fcc1fe66c",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-mindfront_kimono-thumb.jpg",
+      "bytes": 1898,
+      "sha256": "4665756bd841780fa9724995999792ccc25422a6d702a94a46f9274219099f2b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-mindfront_kimono.bin",
+      "bytes": 116878,
+      "sha256": "076720d1b72a7b6d4e6f8091372289034f5e0e4ef386cd66130bcd521db86bbb",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-mindfront_kimono.jpg",
+      "bytes": 22615,
+      "sha256": "ecb47354fb1c332f9f41ef67580771bc10047bf6902e468a1a14a20e847f6aa9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-namuhekam_male_polo_shirt-thumb.jpg",
+      "bytes": 1936,
+      "sha256": "056e7021ce0c09c42f70053a3e3a9ee42f73ffb9215c3a8a913eab1693fe6274",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-namuhekam_male_polo_shirt.bin",
+      "bytes": 70995,
+      "sha256": "3969b6564a81dd3bd400c538abe2ae720cb5b3bd33a1f92477c69dbffcfa74b3",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-namuhekam_male_polo_shirt.jpg",
+      "bytes": 13831,
+      "sha256": "38f4cbc976db2d470136fea7e58db023545e09cda4c19b83eaf51ecc4bf2fc24",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-rehmanpolanski_beard_viking-thumb.jpg",
+      "bytes": 1624,
+      "sha256": "5b55636a0b7c3e5ec87d63d4be969603791e65f261f4c7d9c557eb8fa8df9cac",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-rehmanpolanski_beard_viking.bin",
+      "bytes": 145608,
+      "sha256": "6ed6e71fe0a216eb24632bbd82382848bccf5d7422d42c309c1e15cfa2e3c46e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-rehmanpolanski_beard_viking.webp",
+      "bytes": 94052,
+      "sha256": "838d2b0ccbf16295e44cabc1833798e7f0d49e67eed98558a20125c5919a31bd",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-rehmanpolanski_moustache_viking-thumb.jpg",
+      "bytes": 1353,
+      "sha256": "6701f201e9d7ccbe8bf9da5aa862c86bce5bf3ac057d0d08919a6691ad079ccd",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-rehmanpolanski_moustache_viking.bin",
+      "bytes": 37508,
+      "sha256": "130dd7f7d956071372893ddea40aa511cd7dd502461172ac9082349674ef4686",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-rehmanpolanski_moustache_viking.webp",
+      "bytes": 94784,
+      "sha256": "fc18e3660698e80f7b28f3093abe8369acb41a0cfec1e342760f82ad5ccf53d2",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-scailman_gogo_platform_boots-thumb.jpg",
+      "bytes": 1862,
+      "sha256": "3d5d12f6ad58debb3a0c4a8e73cfffbbca46b71340cbb36067d9fb43eab7e94a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-scailman_gogo_platform_boots.bin",
+      "bytes": 143170,
+      "sha256": "99400873defaaf71c2e02829e3787455d5e97842a85c38c6ec69825cfa09b9cd",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-scailman_gogo_platform_boots.jpg",
+      "bytes": 23354,
+      "sha256": "0ada56575e3517744486d00a7d3896c96aa91f9946142eba4ca54d3c1ee37794",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-scailman_semitransparent_water_boots-thumb.jpg",
+      "bytes": 1986,
+      "sha256": "258554dd47a8f81009742d21c0b6672b18b98f0bfd3371e2db1d580e136a73de",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-scailman_semitransparent_water_boots.bin",
+      "bytes": 162129,
+      "sha256": "2f412dbc04c2fff92ee49f6a2efb1c387470c81bcf433d0528aec1a2993694e1",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-scailman_semitransparent_water_boots.webp",
+      "bytes": 6804,
+      "sha256": "ebfe607f3f54e7b9783ea6c826c5840bf5da0401759cca0ee13853c213c1c2a5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes01-thumb.jpg",
+      "bytes": 1871,
+      "sha256": "839a661d30952fa8da85c97abf9682acdcad970c0b678096ca7eca64aace60d4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes01.bin",
+      "bytes": 45667,
+      "sha256": "216c92d027b19bc11934db7bae0557d950f87ffedded3ee9a8039fc463ec3524",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes01.jpg",
+      "bytes": 44173,
+      "sha256": "d795051f1e1762ae807b4e89c2fba6940d234d5f8df873c87d5c26ecf42b1f1a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes02-thumb.jpg",
+      "bytes": 1862,
+      "sha256": "14448e67c9eba6ceab2fb99f5f4248f68e33169ba269cfc19a5adecab457384b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes02.bin",
+      "bytes": 41795,
+      "sha256": "0c7dc15d7f5fb4cce4867927eb2cd3dbd40a92c382e7e0e9d7c278b3ebb34dca",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes02.jpg",
+      "bytes": 44973,
+      "sha256": "5003cf1766dc47c2e03a23046dc72fa7c537d0792a51c9a393e5cb438ee8c8af",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes03-thumb.jpg",
+      "bytes": 1405,
+      "sha256": "4b22e9b5058335f8177f07f7ad4032b5cc3ae8785de03f253a98cc9320c0befa",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes03.bin",
+      "bytes": 56268,
+      "sha256": "77824437b1f069c06155fd2d641860748d48a3fec3b536d377d44c80a81b950f",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes03.jpg",
+      "bytes": 18392,
+      "sha256": "e5a4876c6d674f52db56e3f27369b96168d75cc404ab91b42dcacb431515417a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes04-thumb.jpg",
+      "bytes": 1687,
+      "sha256": "a571f319e47e47fc5d645e26ee332eaa9e59278c56b6a0f05e431f2b7a7c8423",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes04.bin",
+      "bytes": 45667,
+      "sha256": "216c92d027b19bc11934db7bae0557d950f87ffedded3ee9a8039fc463ec3524",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes04.jpg",
+      "bytes": 32497,
+      "sha256": "960a3616a6cd08206ed41bfee09463549eebe0ed00eccfbc1f73cb43b1dd6c94",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes05-thumb.jpg",
+      "bytes": 1837,
+      "sha256": "f98e4c055c71548a8fcb47871fb04c347eb3a6a70946f4d744621739342725b4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes05.bin",
+      "bytes": 41795,
+      "sha256": "0c7dc15d7f5fb4cce4867927eb2cd3dbd40a92c382e7e0e9d7c278b3ebb34dca",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes05.jpg",
+      "bytes": 43596,
+      "sha256": "345232a14805d72d081af1d2f3eb9744bb64a47e4fe260834f6360753c6c8982",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes06-thumb.jpg",
+      "bytes": 1926,
+      "sha256": "7794198f1b2d56427f948058b35679d78e550278de8630d3fda73eb18f79e06b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes06.bin",
+      "bytes": 41795,
+      "sha256": "0c7dc15d7f5fb4cce4867927eb2cd3dbd40a92c382e7e0e9d7c278b3ebb34dca",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-shoes06.jpg",
+      "bytes": 53758,
+      "sha256": "b817204ce0b6e6d2bd748fef15210dee567b9d3e4f7998e783be75f4ced16bc5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-skalldyrssuppe_tube_top_funky_colors-thumb.jpg",
+      "bytes": 2390,
+      "sha256": "6e5177826fb4fc90b393b59dccb376ed90650ef6986c9945645407e924519cf4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-skalldyrssuppe_tube_top_funky_colors.bin",
+      "bytes": 34052,
+      "sha256": "f6615157c7272ed07c1da0d52e3b8b033eaeb15cce0ff9e4fc31929210cb39e0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-skalldyrssuppe_tube_top_funky_colors.jpg",
+      "bytes": 116739,
+      "sha256": "10b9ed1867e1c8d19cbcc42999486e528a5f94acfa6a1d03b661222d22d68a5b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_01-thumb.jpg",
+      "bytes": 1373,
+      "sha256": "fdfcad38ce82c304dc70b4517d9617296dd776da543f55834415e7d6269fe32b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_01.bin",
+      "bytes": 15534,
+      "sha256": "0af22bcadf97226a2cf5c289accac8ad7c92001aba25a8eb250865faf793c155",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_01.webp",
+      "bytes": 2136,
+      "sha256": "415f8a9625fac460c142a184b2638498c8addca2cc6eac2605164b2b8fd0389e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_02-thumb.jpg",
+      "bytes": 1177,
+      "sha256": "ea9814054845b3bcff68e4408fc3c06458143043ca4af2f3d0bcb9d96198bb41",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_02.bin",
+      "bytes": 17892,
+      "sha256": "5e66892a61c8eb012b568372030dde3923f0a3ccd14f8275b116532a19f30db9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_02.webp",
+      "bytes": 2136,
+      "sha256": "415f8a9625fac460c142a184b2638498c8addca2cc6eac2605164b2b8fd0389e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_03-thumb.jpg",
+      "bytes": 1308,
+      "sha256": "10256549f6afd30623dfe4e5c56d4c35d7f0db7aab661dc7cffbe2f5c8b44f2a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_03.bin",
+      "bytes": 39088,
+      "sha256": "37ca313fc103e3291b5eb5f12f77f6aa010a746850d6f2a74181f7df29646736",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_03.webp",
+      "bytes": 2136,
+      "sha256": "415f8a9625fac460c142a184b2638498c8addca2cc6eac2605164b2b8fd0389e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_04-thumb.jpg",
+      "bytes": 1325,
+      "sha256": "04c590fa0c4f4f72e60eb7f1d7970098f917084cc68fc52a7f282229b898da68",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_04.bin",
+      "bytes": 20471,
+      "sha256": "962e0bee2c16384074077c2ecb64132b9de97458b9a5c52aac8d56e4d10e9cdc",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_sagerfrogs_glasses_04.webp",
+      "bytes": 2136,
+      "sha256": "415f8a9625fac460c142a184b2638498c8addca2cc6eac2605164b2b8fd0389e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_tbm_glasses_frames_01-thumb.jpg",
+      "bytes": 1220,
+      "sha256": "65628bb6267ddb309fa2e702e2570caebddc1fd82ea92e45b685b5a5f0b87588",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_tbm_glasses_frames_01.bin",
+      "bytes": 8815,
+      "sha256": "73685f87792c55ee684cebdbd9b4e366f050bb52c3774597e49913ac35455aae",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-spamrakuen_tbm_glasses_frames_01.jpg",
+      "bytes": 4724,
+      "sha256": "004f1388b96c1b1c30aa0c65f46e04592c45dc1fe6c38e514f53b467d7957374",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ankle_boots_female-thumb.jpg",
+      "bytes": 1588,
+      "sha256": "fbc6103b74f6657c44751ebaa1f6dc5bd69401e1ff65223fe1fbb1eacca6cda9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ankle_boots_female.bin",
+      "bytes": 62925,
+      "sha256": "9b8838d1f206f9946cae085b9edbf3c2027a492b9e88f2bbfdfbea17032aeb31",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ankle_boots_female.jpg",
+      "bytes": 26688,
+      "sha256": "e7c5426b2228d5765322b2817be3e4bef3c7ed69fdc7d7c7589711fd356daaca",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ankle_boots_male-thumb.jpg",
+      "bytes": 1478,
+      "sha256": "a4c8c08fdc7e22fb1495d0180f71525dbe9f151262b0eb319934be7ae5f5352c",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ankle_boots_male.bin",
+      "bytes": 63832,
+      "sha256": "b16b375a59f5ebafb5681abed6a8f0018cc9b5671f4bb01de7d2f9db23a26aac",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ankle_boots_male.jpg",
+      "bytes": 24931,
+      "sha256": "ca1728ae0df4b7fdd8adb3b8aeafdcba2bd6e3e9392a4343ec35b459fc7050ad",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ballet_flats-thumb.jpg",
+      "bytes": 1178,
+      "sha256": "32070d6e53d817b1638c74caaac7b5a9b0d0390121316a3201390976bbb43d14",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ballet_flats.bin",
+      "bytes": 135008,
+      "sha256": "e6b046db6f61d21b4e45115ed7a97b4ff9d71cf2ff299976116677e62ffef99a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ballet_flats.jpg",
+      "bytes": 35155,
+      "sha256": "613ce1fbf33253c738016e2396361ad67a3b61924e4a13be404e788a9d212cd6",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ballet_flats_with_bows-thumb.jpg",
+      "bytes": 1409,
+      "sha256": "ef5b12dfad82d82aa7195ad79318f024a3806fdba26a495e43970c203a954b1b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ballet_flats_with_bows.bin",
+      "bytes": 226510,
+      "sha256": "0dd981abae1399594422951b7b01032cade765c2bbd3a896500c914ebdf5f53c",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ballet_flats_with_bows.jpg",
+      "bytes": 41654,
+      "sha256": "825ddfb5c9abbc36adfe27e9a9f5a5f5cf8ceb89546839cdbf9bf9b8a8b1bef1",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ballet_flats_with_flowers-thumb.jpg",
+      "bytes": 1378,
+      "sha256": "b9ced22d2a62ff1111f2ab16aa109a39e0985603ff8b4779ad64558a27a69e4b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ballet_flats_with_flowers.bin",
+      "bytes": 153540,
+      "sha256": "90ad531bf370a273a34d589d3a9bdb831592e65e52dbb0693d75e4054e226cc7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_ballet_flats_with_flowers.jpg",
+      "bytes": 37902,
+      "sha256": "3b86687e9f54fa49a6c118d7fe6657adf08241f044a5d566ad847834858fa465",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_basic_tucked_t-shirt-thumb.jpg",
+      "bytes": 1884,
+      "sha256": "b49430f5da1760ce3ca2f2c83bca673406ee7fd26353ab481abf6ce0c56e9442",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_basic_tucked_t-shirt.bin",
+      "bytes": 45921,
+      "sha256": "53e1e4d139f6d0ce834cde1249ae5b457f6bbc6f9cb7e7f7e412973188aca880",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_basic_tucked_t-shirt.jpg",
+      "bytes": 19387,
+      "sha256": "1a142e6d6805d2a5eaf8739e609de0fd0db86fdb5ae73284f719913556946d28",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_bodice-style_top-thumb.jpg",
+      "bytes": 1355,
+      "sha256": "7efbbbe4216f6f67c8afbb69e67516dec276b06bd8a21ea351a0fbd957034f2a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_bodice-style_top.bin",
+      "bytes": 35398,
+      "sha256": "85330f31d621ad32b4694e5052b84c55851acd381c5f13b1da3634b90dcb6e42",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_bodice-style_top.jpg",
+      "bytes": 10032,
+      "sha256": "2184ab17b3e7a1e15e9f9f706f8bd3f417af0f78ebd268f79db37f938481abe8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_bodice_dress_with_lace_ruffle_skirt-thumb.jpg",
+      "bytes": 1846,
+      "sha256": "b1458b448b9fa97a8ee39c511d2c54711ea134f625fbd36af8d853e2b49f92ed",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_bodice_dress_with_lace_ruffle_skirt.bin",
+      "bytes": 144658,
+      "sha256": "6cd5524b8d60bda845097f9f3a93b96c19c28d7810217dbb4c512fb7fedc6aeb",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_bodice_dress_with_lace_ruffle_skirt.webp",
+      "bytes": 71854,
+      "sha256": "c2323cc07f609cdcf2aefce2c98d03d2e372babd04e4237fe0d0a3a0f556d1b8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_camisole_dress_with_full_skirt-thumb.jpg",
+      "bytes": 2110,
+      "sha256": "87b78efd781c7ec4dd6cbc5941cbacabe31866cf107b4a5f87c06f58f90b8ca0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_camisole_dress_with_full_skirt.bin",
+      "bytes": 185236,
+      "sha256": "e83b6233eedcd4770131c927d42b2429e14de09072e9819cc9b655de2557dbb8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_camisole_dress_with_full_skirt.jpg",
+      "bytes": 85018,
+      "sha256": "bcab5b5b0627b5b667cf95797d28858fe98742ab85135539d59cca1055d1a699",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_camisole_top-thumb.jpg",
+      "bytes": 1994,
+      "sha256": "fb2f847f93b1cc53dac0bd44a3e5fd0a0d59f5c473f89858d073d42494b38e94",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_camisole_top.bin",
+      "bytes": 140066,
+      "sha256": "0a325571988aeae7f881aed1a3ff1a7b509eed661d3a07b417a9f0eb2fb5eb63",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_camisole_top.webp",
+      "bytes": 47566,
+      "sha256": "9094b904384db9b1b744aacc186e1b953ab446d4ce6da664dbdf460d1ebb2a02",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_cut_out_dress-thumb.jpg",
+      "bytes": 2079,
+      "sha256": "58a2771c5b139fd58d251ee061edbc05b2d6aa4c76cb7af7913511c8e0fd1e73",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_cut_out_dress.bin",
+      "bytes": 105813,
+      "sha256": "d58f6e983f832917ec5f8bbe965d39b9e457497ccc716f91c24cf47d676f6d70",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_cut_out_dress.jpg",
+      "bytes": 118495,
+      "sha256": "c584a8e02d04d8218f658319ef934a00c35b1204530d92128f56eb12aaba2376",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_dress_with_tiered_skirt-thumb.jpg",
+      "bytes": 1733,
+      "sha256": "b746cd1b450706acff3d15e4a888c668ebdbe7d7c4983c78b15950cf5c37e07e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_dress_with_tiered_skirt.bin",
+      "bytes": 304736,
+      "sha256": "c366d4b7de3917bfd51b358ee10c2287b8ae4e8245be36e5f91692d16d5ffc23",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_dress_with_tiered_skirt.jpg",
+      "bytes": 156386,
+      "sha256": "a2460835ebc8b712a8971321ce09978be79cec65fec703e04c52d2ef06a993a5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_female_double-breasted_suit-thumb.jpg",
+      "bytes": 1512,
+      "sha256": "0401a868ce58f436a92960aa7b17fbf06e54642ca05f05f0fd2a797b78c0dfda",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_female_double-breasted_suit.bin",
+      "bytes": 172731,
+      "sha256": "ba2c1173be394418a8fcd777f2bb668de6be7f912422fa640ae322f169820dad",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_female_double-breasted_suit.jpg",
+      "bytes": 29592,
+      "sha256": "6baba19a05a434007bd93c67b8dd5683c8348a860b81103fc3c173a35275deef",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_female_suit-thumb.jpg",
+      "bytes": 1731,
+      "sha256": "33674bbf91721a155503d3b366223558864241f78ee2f61a4191931f2377e421",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_female_suit.bin",
+      "bytes": 419097,
+      "sha256": "b54da894557c4b909803314a9f4476174d14e1c5ef83c01d965664a05964f490",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_female_suit.webp",
+      "bytes": 23852,
+      "sha256": "3a7f6a0a2af6a3b15316b38260b1b860f3546276b328939b071013056b2bb556",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_female_suit_2-thumb.jpg",
+      "bytes": 1980,
+      "sha256": "961f160196817bc414e9b43bc1179ced3b87cd088aec5e49c266e3fcd2db3029",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_female_suit_2.bin",
+      "bytes": 278552,
+      "sha256": "0ef4cbc3e924d11c0e5456e710f5a8e1b2ef2813d78c7f3bb48a18b9a2e29f2a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_female_suit_2.jpg",
+      "bytes": 28227,
+      "sha256": "8506e4c2c5ee2a6ea328d6c44c0249a8d4db868baa5c8c8c5465635e6be8a9aa",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_fisherman_sweater-thumb.jpg",
+      "bytes": 2223,
+      "sha256": "362c7e1726bc293d4b7bd3df5ee0c33d04d358d8fa49d79643d0b18e9366773b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_fisherman_sweater.bin",
+      "bytes": 69810,
+      "sha256": "8350cf4299598793c0977a304c1b5eb4b63c2c2208fa02dd57db876d4ae8b642",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_fisherman_sweater.jpg",
+      "bytes": 50215,
+      "sha256": "eaf00894580f4e31377e3f450b0267ede0dd0e93723d5a13a2f9197355327369",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_halter_dress_knee_length-thumb.jpg",
+      "bytes": 1482,
+      "sha256": "e1011a31ae4ef76b95fc4955e58683e56bf0fe6948fbbfcf8e894d1be83f11f6",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_halter_dress_knee_length.bin",
+      "bytes": 69408,
+      "sha256": "835cd592414a1ab460d5a9c106691ea05d1d37a2500bdcb13cf9785ded21e3ec",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_halter_dress_knee_length.jpg",
+      "bytes": 71833,
+      "sha256": "8a3785b774a7350a2b7fe5b8485760053d87ee780c065165eb4a642808158736",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_halter_dress_midi-thumb.jpg",
+      "bytes": 1338,
+      "sha256": "b294797a92f17960709ce2ae79b36b349ec7438decfa2c46be680a05ba28d480",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_halter_dress_midi.bin",
+      "bytes": 90540,
+      "sha256": "272df54f2328dd846feeba716014e325b08fd0c2bc663959706d1856158943e9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_halter_dress_midi.jpg",
+      "bytes": 39919,
+      "sha256": "2ee4d16270ba832a4bc37dd1ef0fc6edf725bf01561327f1fad99b9e06da8087",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_halter_dress_with_fluted_skirt-thumb.jpg",
+      "bytes": 1398,
+      "sha256": "18124cc651e2125d2cff4ced5d238b7185441a88d8916f8b2d5566460dd4a3e7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_halter_dress_with_fluted_skirt.bin",
+      "bytes": 110235,
+      "sha256": "1e43fea8316efc26947b304d502a17654f5de045a00c11dfcbc488e7d6c05c3f",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_halter_dress_with_fluted_skirt.jpg",
+      "bytes": 60710,
+      "sha256": "585af5fe5b266aad787c0b1fd820b9a3d4fe3731a5b312492bf6fa6b23fb6df4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_harem_pants-thumb.jpg",
+      "bytes": 2270,
+      "sha256": "7fc3a72db7766b63ed333d1add0dea1b3b8a2722e54f39ae89d096732c22b726",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_harem_pants.bin",
+      "bytes": 184203,
+      "sha256": "3e5c7670040f444df3ebe0eb88dec0b6eccc774b61a3bc2ce11ff108b665e63e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_harem_pants.jpg",
+      "bytes": 106693,
+      "sha256": "31e33d9b715afdfa868cef0e85e5b6a0c97a10a37f27430a7a605fe557ce2f66",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_keyhole_neck_dress-thumb.jpg",
+      "bytes": 1708,
+      "sha256": "a1826cec62d05edd66a8249b1dc6a607a0a1ba5da6c2a46c5d769e1977616ac7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_keyhole_neck_dress.bin",
+      "bytes": 293069,
+      "sha256": "1c03cf03ad70417bd96e461a82d8676c95fdcb2b1b288e4b9979e5826bbb48a9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_keyhole_neck_dress.jpg",
+      "bytes": 100222,
+      "sha256": "d0201cbc224e40de26bd6a8f2ff6f64ac54c34273a4f68f289df124506ac3c55",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_keyhole_tank_top-thumb.jpg",
+      "bytes": 2930,
+      "sha256": "a94d7a4294a5e9bab84d036b9a4af62d40968ac7e2f074954bee485f74551fae",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_keyhole_tank_top.bin",
+      "bytes": 23708,
+      "sha256": "31426d2fbdbc185d132a70e1ab80389e9da4f99744ecb0b976e67a184cc95ac2",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_keyhole_tank_top.jpg",
+      "bytes": 147745,
+      "sha256": "58e4a5cf84b1507d6770f8b95f6460cb0888b3960eb3a82ee06a3d9d9ba23430",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_long_full_skirt-thumb.jpg",
+      "bytes": 2428,
+      "sha256": "b1b8edc1eeec172f99089e0c0d3adea98bfbc83f415cdbcc1e0e34ba9d457bcc",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_long_full_skirt.bin",
+      "bytes": 96129,
+      "sha256": "4148ff89e77183f086782eca28c7ce2007469378690e7af08620de74bb1709e5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_long_full_skirt.jpg",
+      "bytes": 104276,
+      "sha256": "ccf1df7dba264a422caf740442f2ff6b74d9f38b5a1d8a6435f232555438e9a1",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_male_double-breasted_suit-thumb.jpg",
+      "bytes": 1547,
+      "sha256": "2a15b50c17816422fa3d16a76fcaa044c6ad53f4ed9f08222d20734a3c80ae4c",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_male_double-breasted_suit.bin",
+      "bytes": 169246,
+      "sha256": "7acbdea6c50fa7bbddffbc7b10627f6f1d5746a45f683aa2c4d051b8335c7009",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_male_double-breasted_suit.jpg",
+      "bytes": 36913,
+      "sha256": "1d3d861a1e557196a004c124f482ba5919b53053e87334ff976d2f6a59fb9cf0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_male_suit_3-thumb.jpg",
+      "bytes": 1540,
+      "sha256": "e773f5c1ce1eeb39d6dbb132f38556fccff6004d60ca9f8bbb8bd9004b7679b1",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_male_suit_3.bin",
+      "bytes": 275116,
+      "sha256": "779726b98708b13812c1ea507528fce0e508a3b884ed7a918bbb6b0b7c616ec9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_male_suit_3.jpg",
+      "bytes": 31390,
+      "sha256": "2db0970f142482a1ad08e09856dfc53185dcfa121a0708c51fa5b4c3576a76ed",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_male_suit_tie_and_jacket-thumb.jpg",
+      "bytes": 1536,
+      "sha256": "967adcc8c8532379a1471e6cd0b0100985c77fd93558a1e113c2c044e5852c64",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_male_suit_tie_and_jacket.bin",
+      "bytes": 319484,
+      "sha256": "a4164aa9588a339ff54ecf40ff9d7cfd1f1f6ab1989491f028e6360904d5ffb0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_male_suit_tie_and_jacket.jpg",
+      "bytes": 23830,
+      "sha256": "d28982fd44119f442ea68f004ee03237f97e2fa5fe5517a1c99581a5a1f2399f",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_mj_cloth_shoes-thumb.jpg",
+      "bytes": 1182,
+      "sha256": "92a5d5a9a6edac92a9013bcaaf5aaaa06d8d5aa5648a66ea59b3dbcd24634707",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_mj_cloth_shoes.bin",
+      "bytes": 20405,
+      "sha256": "8ab36964fb80326b51b37361d2d2d4aab0051c9a99e2b774601057c72d9864d8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_mj_cloth_shoes.jpg",
+      "bytes": 26602,
+      "sha256": "19545e9eea3bfd541476d75c63b4847aa63c72f386c7123613449f7cd6d2710a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_round_glasses_leopard-thumb.jpg",
+      "bytes": 1470,
+      "sha256": "5c7e65b5041a73937ae12a9de617a377aa6c239a625f1a49a5db004bb582f6c1",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_round_glasses_leopard.bin",
+      "bytes": 58270,
+      "sha256": "9e2475e3bc1d749dd89a25580489c06d105aa19df4f9c1fcae6d33372f7b63a9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_round_glasses_leopard.webp",
+      "bytes": 92814,
+      "sha256": "833c6dc5b10faa383b7b6afdcfd0a77efef594dc53f8e2c1b4f5630a9bef8fc9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_shift_dress-thumb.jpg",
+      "bytes": 1209,
+      "sha256": "a5817aeecdb8c7d74effd121cbef260c4873b3284b2137e914caa3d929043679",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_shift_dress.bin",
+      "bytes": 224960,
+      "sha256": "34a0f01c2c753a38b6458ea25fb2d147f89ac6a72342574b3e2dc2e208b0be9b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_shift_dress.jpg",
+      "bytes": 32147,
+      "sha256": "a6256e3f967b9522d6e1d7b576da8056afba9b57c4fe8723436cf55b6a96fbf6",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_skirt_with_lace_ruffle-thumb.jpg",
+      "bytes": 2734,
+      "sha256": "195483deef365aae9ad9b199ba02bf106813e57f8c084bf84093dc12d7b3f2a1",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_skirt_with_lace_ruffle.bin",
+      "bytes": 90445,
+      "sha256": "b45b52185220fa93a2514414ed63113ddcec466bb88fabc164ab22d096622fce",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_skirt_with_lace_ruffle.webp",
+      "bytes": 75706,
+      "sha256": "605e6cc84ffe87190774eb04eb98200f010d6e129c661490918afb3b3e60b548",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_strapless_ruffle_top_dress-thumb.jpg",
+      "bytes": 1968,
+      "sha256": "58cd7249965853cbe0894f1431affe28a07953937c18b20f799566a4d41a8dc5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_strapless_ruffle_top_dress.bin",
+      "bytes": 167722,
+      "sha256": "434d2678b83424ffbfa33beca73bb0c3f39126874d84a194d0fbcef4861ca0ac",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_strapless_ruffle_top_dress.webp",
+      "bytes": 80888,
+      "sha256": "caeff9358b9e4944eb5d70d64a2c510ddd2e7ecd0c30e73f90d2033a2e80d21a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_suit_with_dinner_jacket-thumb.jpg",
+      "bytes": 1856,
+      "sha256": "7ae344b5027f6c5e833780c34d728af7be152be1929eaf101ea3a1f11e96ad43",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_suit_with_dinner_jacket.bin",
+      "bytes": 242330,
+      "sha256": "61d4944c65afcde8da081ad1ae3ac67b93b4e049d6684956463c78c63cd3771e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_suit_with_dinner_jacket.jpg",
+      "bytes": 48974,
+      "sha256": "891ddb7e00100b4e954340f3b108ed0992f597bbe0c53c8fca1bd834a1a77b9a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_suit_with_jacket_and_bowtie-thumb.jpg",
+      "bytes": 1585,
+      "sha256": "ebd4c7f6b945f82e396aad6c7e4f4f106acaeeed371c3bbdf057ac46a42a87ae",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_suit_with_jacket_and_bowtie.bin",
+      "bytes": 397272,
+      "sha256": "d63347bc15aa2b65e7144b640bd245fe56a4db437ada9b66c9ad81e2dd0833ac",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_suit_with_jacket_and_bowtie.webp",
+      "bytes": 33496,
+      "sha256": "b0e61b6ba202b9ab6e811296222e6b89af0c55107f705339ccdfb1fd8bddc83e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_tiered_mini_skirt-thumb.jpg",
+      "bytes": 1490,
+      "sha256": "19345ffa0d85967c8cfcd652bb88e50e0b614001059f9cbe668d059fb14076c2",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_tiered_mini_skirt.bin",
+      "bytes": 170851,
+      "sha256": "91caba554614eb36804f134a98fc184be577fd0f8b3335c193b0304560841138",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_tiered_mini_skirt.jpg",
+      "bytes": 55699,
+      "sha256": "e846fe3100a3208014c2245d052e6b9eb440d49ec347c09076b4d8b96905b8be",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_tiered_skirt-thumb.jpg",
+      "bytes": 1863,
+      "sha256": "cc31173798bce909fc3cce95446621926b040dcc0d8170d9575ba1401a8c2ce5",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_tiered_skirt.bin",
+      "bytes": 210576,
+      "sha256": "371b3fb5838070453ba85b27b873fe50d530a1b15e9f33eaea6c9b8a5bedfa78",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_tiered_skirt.jpg",
+      "bytes": 28496,
+      "sha256": "f42bb3e9f3a2106f2452cc755ef06ee71a80f79cd8b63e7258222ef7154a95ad",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_turtleneck_halter_top-thumb.jpg",
+      "bytes": 1702,
+      "sha256": "a1ee5ac7f473b47f396f5e386c4c2774295f29b25c802e4f667f8d45237b3f4a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_turtleneck_halter_top.bin",
+      "bytes": 92441,
+      "sha256": "db5342ef3e677008020a3d150fd9743e823cbfe795fd30362370aabf3a1b65c1",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_turtleneck_halter_top.jpg",
+      "bytes": 28496,
+      "sha256": "f42bb3e9f3a2106f2452cc755ef06ee71a80f79cd8b63e7258222ef7154a95ad",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_wool_pants-thumb.jpg",
+      "bytes": 1373,
+      "sha256": "a5024cf07c7eb8bd105c2a8382a6245c024bda48fd8b0a4e671311e05320296a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_wool_pants.bin",
+      "bytes": 44908,
+      "sha256": "a954885844a006abcb69f8216850e2f4e49731df199499c6794d3f7c42007d7b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-toigo_wool_pants.jpg",
+      "bytes": 17615,
+      "sha256": "4e6288021e3cfbd2a36c37ff36434cf0fcbf3379ec13807f4adf4b5a1bed44ea",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-wdg_mycenaean_tunic-thumb.jpg",
+      "bytes": 1788,
+      "sha256": "3c1a6026432704af8e556e6ac3301541db41e21f19404362abd3a97470d7066e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-wdg_mycenaean_tunic.bin",
+      "bytes": 40155,
+      "sha256": "ba35b0c2517f12adbb09fefb74bc621645f7a5982516f6b8f8c7f07b94a6ba1e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-wdg_mycenaean_tunic.jpg",
+      "bytes": 57115,
+      "sha256": "0a72d6a5d28ddbafb694b7d8963443fed8437578c9abd31d3d7de8603d0f8432",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-wdg_scruffy_beard-thumb.jpg",
+      "bytes": 1656,
+      "sha256": "f7ce93241b8f5650d625a533972e8d80521ec4a46f09dfad604169e4e4d25635",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-wdg_scruffy_beard.bin",
+      "bytes": 55646,
+      "sha256": "12485f62accbcad7e8b27d18ae97d43fa1cc6cf2a053a5d26a3c2c562350824c",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/clothes-wdg_scruffy_beard.webp",
+      "bytes": 46530,
+      "sha256": "1de885ffa5bb2341d692119e22d3b2bb8a20afb5ae4ac32839162cdea64c7896",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eye-blue.jpg",
+      "bytes": 23604,
+      "sha256": "3494dd335b4b54bb8edde490ff49272a38f902e9d926fd8aa135973af930092c",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eye-bluegreen.jpg",
+      "bytes": 25407,
+      "sha256": "ac21fcfc7b2277c3656de08962ab457942ec70e399b7181d7679e30ad5bb5c5c",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eye-brown.jpg",
+      "bytes": 20269,
+      "sha256": "78d1711bd8c905901af35d49a090c3555a1aadab09583b4a1f22262c05556481",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eye-brownlight.jpg",
+      "bytes": 24632,
+      "sha256": "8f0a52680693e1874ccd1dc1086b91b9c5a0900c8bcf272ec7848d080497785d",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eye-deepblue.jpg",
+      "bytes": 22823,
+      "sha256": "83d571936e1375f6b23711b2396ba3e3585692f906b51efd688e925bdf096d94",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eye-green.jpg",
+      "bytes": 22569,
+      "sha256": "161388a0648c7a77bcddad4452b5646ee305e27a44b3c8a9512b55e42de11611",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eye-grey.jpg",
+      "bytes": 22970,
+      "sha256": "48e34a6f20292bef87de6fa9bef5c0d61602159c3aa89e5f7c9676e345d0a68e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eye-lightblue.jpg",
+      "bytes": 26800,
+      "sha256": "86fdcb879e9f1ab9e447af66ec3c1e59e2e9f713e740f80b5361878fd9696454",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow001.bin",
+      "bytes": 3355,
+      "sha256": "3962d703ba271b3f800f086a356569c6123266734b6a071cf7047c4fa5cc8ea0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow001.webp",
+      "bytes": 13348,
+      "sha256": "fc1c5d3b2437f127c21ccf19718501e269ca9709c9239a89555a15f9e2d369e1",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow002.bin",
+      "bytes": 3321,
+      "sha256": "d31cc60dc979891933ca62a59109aeeb2e73f15150147224f0d3b8ef02f5f991",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow002.webp",
+      "bytes": 15184,
+      "sha256": "9201f2540541dd8ffb7bd9995f1556d6b9fb219ab5a575cba31fe86034b3e067",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow003.bin",
+      "bytes": 3359,
+      "sha256": "7cffebff0f077cbeaeb6409eefaf705d39f8790a883ff2a5db381766c812addd",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow003.webp",
+      "bytes": 15378,
+      "sha256": "9383f896a0f454bb8fe9f03c76a9f77f41d8f7b39013aaeee2b8673431700409",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow004.bin",
+      "bytes": 3356,
+      "sha256": "583c6098d0dd52860ab421bdbfa02ed43db83047e9a10e1afc5a842968038dec",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow004.webp",
+      "bytes": 14976,
+      "sha256": "15d199f20264406c5d9051ae8dbe4920c3c13d96a861478ac6075b99384da3d9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow005.bin",
+      "bytes": 3321,
+      "sha256": "00308e20b2ed0a5d67ed8eb5f80135ddfc0088a828fdcef9465c75a65384f134",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow005.webp",
+      "bytes": 12244,
+      "sha256": "430e6396089e0e907c0b735b197b1eea6bd1970dca87a3522c7db4071b160ed3",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow006.bin",
+      "bytes": 3268,
+      "sha256": "1b83aaa8ff43d9c523ebc12329563f914c1dca6e43b8e03b7976e50fcc7c8de0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow006.webp",
+      "bytes": 3578,
+      "sha256": "83f824d4c70e9e972866e52a645ae61554d14f799a2391ef4c7b4c0fc35d0f35",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow007.bin",
+      "bytes": 3247,
+      "sha256": "92e390a40df1fcb2c2b1b95e1968c09063b3ce1d9c5c54134dbaca2085806f76",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow007.webp",
+      "bytes": 3720,
+      "sha256": "7e74a526a68f9e46328bd2c69dea3eb3db78fec284d36173c625b6c5292b651e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow008.bin",
+      "bytes": 3360,
+      "sha256": "cb91c6a504001e197464d5c2a2a780ff5caf838aa50a73a9c3a6857224800c01",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow008.webp",
+      "bytes": 15250,
+      "sha256": "6006d93dba27502f5b100add93da1b75058c66154f6290da06e244a5c1c5c002",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow009.bin",
+      "bytes": 3424,
+      "sha256": "ebbbee01cca60d93dc4fd87315c945be21871ec6f5f00d59a64601c634078025",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow009.webp",
+      "bytes": 30872,
+      "sha256": "46a729fcc8282f5eef3d7f2e4ed4819a05a8e68609eb11be7ee264f0bb1cf7ac",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow010.bin",
+      "bytes": 3358,
+      "sha256": "42ccd96ad9457669b318981edd62a8ee77f631a40633e7e8b5d940a0c8d1030a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow010.webp",
+      "bytes": 13180,
+      "sha256": "7ae24bb16db03b7105f25f8237b569e8a8c2daf52aca39264eb1f8b65a3d495f",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow011.bin",
+      "bytes": 3350,
+      "sha256": "1492a5c6ff6abca3429d7241da222b9a342d03383171377b545921bd05126fd7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow011.webp",
+      "bytes": 6806,
+      "sha256": "749d037e75ae1bdaf49b375dfb47706832f0b29fdad1634f15c6ecfbf5263295",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow012.bin",
+      "bytes": 3432,
+      "sha256": "fe799ddf46622e569dd6e022797653c8855fe2127a340d20dee52333b200a6f2",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyebrows-eyebrow012.webp",
+      "bytes": 17222,
+      "sha256": "14f4fabe670c29309a5892d458ba3cb430474a4dbde255023cbd3a33966b6a1f",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyelashes-eyelashes01.bin",
+      "bytes": 3371,
+      "sha256": "c9f4f2c89ba34459125b1644a519b1ee4c58d0f735a174443b36418257ce07a4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyelashes-eyelashes01.webp",
+      "bytes": 30416,
+      "sha256": "ddf51499e9f078055e7267e59af24cc3dbaf585f762f65829cfdb3666c059164",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyelashes-eyelashes02.bin",
+      "bytes": 4236,
+      "sha256": "4702c7f896993e9c0453ce18612e5c7af2eeefc0ae22a48f9d804ba91c82d3b0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyelashes-eyelashes02.webp",
+      "bytes": 28412,
+      "sha256": "3571ef8188d67490da2dcf4147f4f27df2bc965e93741a5d06dc5732d824d83b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyelashes-eyelashes03.bin",
+      "bytes": 4387,
+      "sha256": "2ccd432993ff7817157816504c0194eb38890fb7bc65cfd5410ea5086992275a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyelashes-eyelashes03.webp",
+      "bytes": 32968,
+      "sha256": "de0146c6fc01076af120a1b170a3f77db4f564a8b2a972ca8a9ccd31d051a2b7",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyelashes-eyelashes04.bin",
+      "bytes": 4852,
+      "sha256": "a2e6b255c11b11cc1479d55e723bae97754c9d8c1dfa4e6ca8ee651bac69dffd",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/eyelashes-eyelashes04.webp",
+      "bytes": 17098,
+      "sha256": "f04d3fca3ac639a9f109ad6d3b0d06495ae93b100be046e320b12824f747de97",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-afro01-thumb.jpg",
+      "bytes": 1412,
+      "sha256": "1d08acdf346cd7856737759f321bc80126b9e19410337f72c770e97cdef85128",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-afro01.bin",
+      "bytes": 51336,
+      "sha256": "de6b5edecc69a6911028295ab6e3ff1a94f0018731d50a8d5c1d860b86a079f9",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-afro01.webp",
+      "bytes": 719924,
+      "sha256": "504223e00d24f655c1d9894e5d34f2d85706340a387b59a3f5662da35db0b1c0",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-bob01-thumb.jpg",
+      "bytes": 1563,
+      "sha256": "ef0a63ee64a43a415cd0e2df1f8c50ce03328db65917ecd01dd076367521775b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-bob01.bin",
+      "bytes": 148663,
+      "sha256": "e1167871ec1246de3b96c46225675b006f2c982959202e88d3c3a893768ae370",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-bob01.webp",
+      "bytes": 234952,
+      "sha256": "640ab6f80b2af2bfbfca57ac428f5b77ad5a460adf8516bf9d169135fd365af6",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-bob02-thumb.jpg",
+      "bytes": 1970,
+      "sha256": "7024ac73243c98c9fb52702c085be08d9f85f84ebb62ce0e777f78e90582a159",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-bob02.bin",
+      "bytes": 50898,
+      "sha256": "d22b30c74a18132d557dbbc8d6c382bcb9570de5cd7ccf062c57dfacb919824e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-bob02.webp",
+      "bytes": 148170,
+      "sha256": "026945ffe6794badef0d5e736b0a18b808741a9e9099e3d527e64c5a4631341a",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-braid01-thumb.jpg",
+      "bytes": 1256,
+      "sha256": "5342e3f4b69340579ca80da3fef4c570a96afa35b785f55a1be50566ace31748",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-braid01.bin",
+      "bytes": 118748,
+      "sha256": "dfabf5e47d9a14046535ba80d225503a9478cb11dd9dc197065dba897598eff3",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-braid01.webp",
+      "bytes": 124452,
+      "sha256": "c2f7e97120403928ccc23e73174e11815feb018ff7a38595db215bfb326141bc",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-long01-thumb.jpg",
+      "bytes": 1300,
+      "sha256": "71e4bf98b4697f27652091abcbe49456fc0407d11f8fd4663ef054c71f015616",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-long01.bin",
+      "bytes": 87991,
+      "sha256": "64821e2116f9d0866feb503e74fd5b8a0d080c1477bd5253c68ce7de046d9d51",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-long01.webp",
+      "bytes": 161366,
+      "sha256": "5d933a22b2f6da65ef8bbd223fe6b2051397927d69e113db33b949a30a9a98f2",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-ponytail01-thumb.jpg",
+      "bytes": 1677,
+      "sha256": "f9741c4d2ac46e8b770b287566854e4a9818d60e026fe05aa0331789cd546eb8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-ponytail01.bin",
+      "bytes": 104447,
+      "sha256": "bfaefff478769a8f707f5948ffb4d5e17cbd94eeee021ebed882179446d46671",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-ponytail01.webp",
+      "bytes": 292894,
+      "sha256": "956d962ba7be6b3620f8a38cf8c201340c9c12981fd3e1ef98d4a708b9a91bfa",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short01-thumb.jpg",
+      "bytes": 1206,
+      "sha256": "55876636ce3931bbf4e6245ffff7807b6484be1c3340777c207f08a7ee4183b8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short01.bin",
+      "bytes": 84689,
+      "sha256": "3a3333783305cbbaaab08f7eb967fad11f36497ead0480b28b87cf85a8fbb2ee",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short01.webp",
+      "bytes": 524678,
+      "sha256": "514f841a2e5f938f409912faee0d8a95b8004f0ec5211c513ea9b25e3286ed7b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short02-thumb.jpg",
+      "bytes": 1422,
+      "sha256": "d6a69a66d5b749ed0c00b5473e8368ba9e5878fd53da8cf90af806f3a2aa2e71",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short02.bin",
+      "bytes": 58829,
+      "sha256": "d069a1ed25c27730ea650ed3810af99305d04974426d7239e46aee278a54ca08",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short02.webp",
+      "bytes": 193792,
+      "sha256": "e670598544cc3661c44bc66cb7d268ace39364beb1ccd4fe4cefeb82f1c92169",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short03-thumb.jpg",
+      "bytes": 1511,
+      "sha256": "b7cede5b8c6275f9ef139e2b204c965f9c20237511795d7ba0c487590d957d25",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short03.bin",
+      "bytes": 33343,
+      "sha256": "e95b368146cd89cbe284423ceb08189014000b82b1cce41be0c6f3cd3b13ea29",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short03.webp",
+      "bytes": 124050,
+      "sha256": "1a2ae897e50ba48a988f5229d99d9407cc833bed35088b8ed93aa12172ce0f00",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short04-thumb.jpg",
+      "bytes": 1249,
+      "sha256": "68aeea457e16dfb5b04d94dd4c9d613a539d6f86261626002a8c26c1b8efbf4f",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short04.bin",
+      "bytes": 25588,
+      "sha256": "605b056ac30ae0b90b8ed57036ed08eb877afc0090c27dd27561d5f32ee617bc",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/hair-short04.webp",
+      "bytes": 311844,
+      "sha256": "e71b8b42bf65e00512d7f2cb3df315cd3b60e2df9ab365b46740b2ead9199e59",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-middleage_african_female.jpg",
+      "bytes": 76361,
+      "sha256": "c61f44b909c893926487e2c0f4004d191e5fe478689c899ad32433fc977c39e4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-middleage_african_male.jpg",
+      "bytes": 83208,
+      "sha256": "c79ee3196649878fb4237a7692339cd0c9ce73ca4332b3dc4ca2dfcc07640e62",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-middleage_asian_female.jpg",
+      "bytes": 84303,
+      "sha256": "105bc8c8161a23fa8e2fe9b30a838de26b6d6b99da7b44a3bfbac515c77e5a87",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-middleage_asian_male.jpg",
+      "bytes": 107723,
+      "sha256": "87f0765ff6f85607e1facaab2adb21654055a995c9ab9ba432f8a3a6bc1ca953",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-middleage_caucasian_female.jpg",
+      "bytes": 96054,
+      "sha256": "73af423fa8c695183876cc03841b2f9f1a1f536376f06295de508da77846897e",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-middleage_caucasian_male.jpg",
+      "bytes": 102871,
+      "sha256": "77295ad24c08fd76deaf17902de71b66c8a9797d08e3f3f008f2900e1c4fd667",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-old_african_female.jpg",
+      "bytes": 81139,
+      "sha256": "d3bca298260e92e5d00680a946fab3abb2737babc12054e4da057821b6b4d4ba",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-old_african_male.jpg",
+      "bytes": 96761,
+      "sha256": "d204392f29fad04eea2f7d66ef98ef5d135d324da2a16ffa7a0d11ca1825741b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-old_asian_female.jpg",
+      "bytes": 124773,
+      "sha256": "9b3c04b6e5b8e21261eab813a222c111ff2bc0e8805da2d3b157eb12125ce54d",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-old_asian_male.jpg",
+      "bytes": 125720,
+      "sha256": "f9baca7cd78927d755438b41b05b0b8485d5824e87fb4f39e6868015136d02fb",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-old_caucasian_female.jpg",
+      "bytes": 122170,
+      "sha256": "f0ceb2ba3ac0db04f29b98aabf0e15d12fb1134c7bd3fb82b14676bc304f47fd",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-old_caucasian_male.jpg",
+      "bytes": 143090,
+      "sha256": "c378c14d76cf4ae38227ee1020f9b03a36c86cd0cd4a02e1a65bcd3823e91d63",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-young_african_female.jpg",
+      "bytes": 81982,
+      "sha256": "23ad177371921a90666df90ce707de1e0248cceec7bdd09a987621405ac03da4",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-young_african_male.jpg",
+      "bytes": 83079,
+      "sha256": "ca0d1cfb31bef70e74d0d4862142a2cea921e4c4187dce7effdc4f520a2f11c1",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-young_asian_female.jpg",
+      "bytes": 91324,
+      "sha256": "94e8fbdf1752f2641230b937ebd53b1ee4c421dbdebde1adcbd2cf66365f1dbd",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-young_asian_male.jpg",
+      "bytes": 98215,
+      "sha256": "bebcc13c8cd9c494f99ccbe1220054631ffa8bc981af4745dafd77c2e1a67516",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-young_caucasian_female.jpg",
+      "bytes": 111611,
+      "sha256": "3f474f730895f873f79cef58c9451cdadddc7b9f6543a45b9103c220664c845b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/skin-young_caucasian_male.jpg",
+      "bytes": 103993,
+      "sha256": "b6a87a2cf7c696f2839591bc8508704527df4fa72211e511a2563a372da1d2f8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/teeth-teeth_base.bin",
+      "bytes": 92608,
+      "sha256": "2edc3de8aec43fae6391d1834f601897c949ccad3612693617fb298b1195f7b8",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/teeth-teeth_base.jpg",
+      "bytes": 64216,
+      "sha256": "59c5c17e95acf50652ae08252844181eb206529d4cc92ad2beca16bb687b9655",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/tongue-tongue01.bin",
+      "bytes": 3653,
+      "sha256": "d3ba46c8970f484f3156f442b1516523dcf2e82b136cca7d2c41e2c6cfa6259b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/assets/tongue-tongue01.jpg",
+      "bytes": 6010,
+      "sha256": "786abc735bfe5e2824dbec332bb3dba58603b5589c4f14e768b7f7fb5b96f621",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/body.bin",
+      "bytes": 3248984,
+      "sha256": "fc348e0cb1005e08049a7f31cded4f5b7610454a760482cb19d4f4ff35fcad35",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/body.json",
+      "bytes": 70364,
+      "sha256": "2f46e64aa8e8906e742d2cc79a129f08562c5d137c657a8a2c25cc7635ccc7ab",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/eye_brown.jpg",
+      "bytes": 20020,
+      "sha256": "79ff9d1d260092137479db82a933a9b8d6624f2d2d6a645211b64bded2ed0eec",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/face.bin",
+      "bytes": 119610,
+      "sha256": "9fac6e4effe6ce41ef8a8491819548179a41c41d1de98afa085809b68131807f",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mh/skin_masks.png",
+      "bytes": 13262,
+      "sha256": "c44de549d54eb2d49ad811da79b274eade97222a002d1ae15e56deebb3c9d50b",
+      "origin": "public/mh"
+    },
+    {
+      "file": "public/mocap/clips.bin",
+      "bytes": 6138748,
+      "sha256": "16c35196da1fa514b65bcfc0a8cfc2876baba29edf03807f390c943b966403fd",
+      "origin": "public/mocap"
+    },
+    {
+      "file": "public/mocap/clips.json",
+      "bytes": 67347,
+      "sha256": "34e43c40c39076ed36eb708196484b352543e08cd43d3d47624505cbcf67b32f",
+      "origin": "public/mocap"
+    },
+    {
+      "file": "public/nedo-48.bin",
+      "bytes": 118072,
+      "sha256": "6dbd3be2b4e3dd44f9ecd73aec7aeb7f0f267c33707e8ea980b90287965e2dbb",
+      "origin": "public/nedo"
+    },
+    {
+      "file": "public/scenes/welcome.json",
+      "bytes": 6332,
+      "sha256": "f8212d4704ab223427ed89ee61bff7f126239bbe95e174902535b3bd80d6fbf6",
+      "origin": "public/scenes"
+    },
+    {
+      "file": "src/vendor/three-drape/LICENSE",
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/NOTICE",
+      "bytes": 842,
+      "sha256": "11f5ea6616bdd84e9db06ff35b5c48e79808b807a249831cb32fd8030177ebba",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/VENDORED.md",
+      "bytes": 721,
+      "sha256": "b00ec6ea2dd5b67b0f1cc0da35234cd1ba5c5b951fcfe318169889d299c670ea",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/body.ts",
+      "bytes": 22846,
+      "sha256": "773c41181133cb67a02e658c6744d61622f5f7a43ae391e79b9ed34883810cc5",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/contact.ts",
+      "bytes": 38139,
+      "sha256": "a09791c5e11fd3125dd28b8e75b167359af9a7249e3cd06614326850e8f81ad2",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/cpu.ts",
+      "bytes": 38711,
+      "sha256": "292bfd39952fb2bbfff057bf5f2709cd46343da9eb82241344dc6d5bc3427f7f",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/cut.ts",
+      "bytes": 5261,
+      "sha256": "23265efff22c9cd2b002697d949e5c850ee8bd42c8185fd82debc1f0990c7b26",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/gpu/bodyShaders.ts",
+      "bytes": 11539,
+      "sha256": "30073a30c909505b61c67bdc09969ae06ced3e19f2c22edc2e4cdd5aac445b1c",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/gpu/contactShaders.ts",
+      "bytes": 41175,
+      "sha256": "2ffc57f05fe82c982da87641a0b5fa6c6b81ced4283ea123d4490bfdb7cb1836",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/gpu/shaders.ts",
+      "bytes": 35462,
+      "sha256": "b9a3aba12b9cb1679113fee7f465e3ff834ae1a69edc3f9062a609708e068d23",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/gpu/solver.ts",
+      "bytes": 42843,
+      "sha256": "050747b22dd746d8e07846911eb67f6c9864e07fa7f6d6b7de282306d7758310",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/index.ts",
+      "bytes": 31517,
+      "sha256": "a27e556e23306854946e68c0dc0efc12d20d7269099f55f6e9a3de7c4d3268bf",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/layers.ts",
+      "bytes": 2071,
+      "sha256": "3f2d9fdc69af5a878bc35d2918cb28c92cf03aa40edee34efb25e6799bfba321",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/model.ts",
+      "bytes": 6934,
+      "sha256": "ef3b1d36e96970de7c0526c7cc801cd3799ed3245199ac12f0aba4a5325824b3",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/smooth.ts",
+      "bytes": 8371,
+      "sha256": "1898b6df0fa153a6e603237d2dc48a5964dfecc036c67181753b4b31e7e101bf",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/types.ts",
+      "bytes": 7308,
+      "sha256": "5aa609a851ba6bddba9168a3723d6aa7447140029ecd31532800dcc6b95d0f28",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "src/vendor/three-drape/weights.ts",
+      "bytes": 1761,
+      "sha256": "dcb87190f89c0cb17efedacc6f3981a9edf2e021f911bddffdd3b93d9c30315b",
+      "origin": "src/vendor"
+    },
+    {
+      "file": "tests/fixtures/stadium_goal.json",
+      "bytes": 1121,
+      "sha256": "697dcb9b5f6c03e23a3eb243b4631b03b5b622816ff530d823ff3c542fee7e6c",
+      "origin": "Project configuration or fixture"
+    },
+    {
+      "file": "tests/fixtures/test_shot.json",
+      "bytes": 4578,
+      "sha256": "eb5c048565e923e565bbe3dacc4a048a9a19ba37c562fe441174de698d46b838",
+      "origin": "Project configuration or fixture"
+    },
+    {
+      "file": "tools/mh/clothes.json",
+      "bytes": 10263,
+      "sha256": "0cd5c1c11d70cd97d528f10aa136612d77274bbae3a70b786123d68e01289f87",
+      "origin": "Project configuration or fixture"
+    },
+    {
+      "file": "tools/mocap/clips.json",
+      "bytes": 3856,
+      "sha256": "deea73b855b4d6a06c7bc6ab5a5aed3ba2ac9f3a18a42fc1a1084dca86b79a22",
+      "origin": "Project configuration or fixture"
+    }
+  ],
+  "dependencies": [
+    {
+      "path": "node_modules/@emnapi/runtime",
+      "version": "1.11.3",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@esbuild/aix-ppc64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/android-arm",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/android-arm64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/android-x64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/darwin-arm64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/darwin-x64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/freebsd-arm64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/freebsd-x64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-arm",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-arm64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-ia32",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-loong64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-mips64el",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-ppc64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-riscv64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-s390x",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-x64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/netbsd-arm64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/netbsd-x64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/openbsd-arm64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/openbsd-x64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/openharmony-arm64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/sunos-x64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/win32-arm64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/win32-ia32",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/win32-x64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@gltf-transform/core",
+      "version": "4.5.1",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@gltf-transform/extensions",
+      "version": "4.5.1",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@gltf-transform/functions",
+      "version": "4.5.1",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/colour",
+      "version": "1.1.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-darwin-arm64",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-darwin-x64",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-freebsd-wasm32",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-darwin-arm64",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-darwin-x64",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-linux-arm",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-linux-arm64",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-linux-ppc64",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-linux-riscv64",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-linux-s390x",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-linux-x64",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-linuxmusl-arm64",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-libvips-linuxmusl-x64",
+      "version": "1.3.5",
+      "license": "LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-linux-arm",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-linux-arm64",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-linux-ppc64",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-linux-riscv64",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-linux-s390x",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-linux-x64",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-linuxmusl-arm64",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-linuxmusl-x64",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-wasm32",
+      "version": "0.35.6",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-webcontainers-wasm32",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-win32-arm64",
+      "version": "0.35.6",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-win32-ia32",
+      "version": "0.35.6",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@img/sharp-win32-x64",
+      "version": "0.35.6",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@mediapipe/tasks-vision",
+      "version": "1.4.0",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/@rollup/rollup-android-arm-eabi",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-android-arm64",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-android-x64",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-darwin-arm64",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-darwin-x64",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-freebsd-arm64",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-freebsd-x64",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-arm-gnueabihf",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-arm-musleabihf",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-arm64-gnu",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-arm64-musl",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-loong64-gnu",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-loong64-musl",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-ppc64-gnu",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-ppc64-musl",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-riscv64-gnu",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-riscv64-musl",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-s390x-gnu",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-x64-gnu",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-x64-musl",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-openbsd-x64",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-openharmony-arm64",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-win32-arm64-msvc",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-win32-ia32-msvc",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-win32-x64-gnu",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@rollup/rollup-win32-x64-msvc",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@types/estree",
+      "version": "1.0.11",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@types/ndarray",
+      "version": "1.1.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/cannon-es",
+      "version": "0.20.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/cwise-compiler",
+      "version": "1.1.3",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/detect-libc",
+      "version": "2.1.2",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/esbuild",
+      "version": "0.28.2",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/fdir",
+      "version": "6.5.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/fsevents",
+      "version": "2.3.3",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/iota-array",
+      "version": "1.0.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/is-buffer",
+      "version": "1.1.6",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/ktx-parse",
+      "version": "1.1.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/lil-gui",
+      "version": "0.20.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/meshoptimizer",
+      "version": "1.3.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/nanoid",
+      "version": "3.3.20",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/ndarray",
+      "version": "1.1.1",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/ndarray-lanczos",
+      "version": "0.3.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/ndarray-ops",
+      "version": "1.2.2",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/ndarray-pixels",
+      "version": "5.2.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/picocolors",
+      "version": "1.1.1",
+      "license": "ISC",
+      "dev": true
+    },
+    {
+      "path": "node_modules/picomatch",
+      "version": "4.0.7",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/playwright",
+      "version": "1.66.0",
+      "license": "Apache-2.0",
+      "dev": true
+    },
+    {
+      "path": "node_modules/playwright-core",
+      "version": "1.66.0",
+      "license": "Apache-2.0",
+      "dev": true
+    },
+    {
+      "path": "node_modules/postcss",
+      "version": "8.5.34",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/property-graph",
+      "version": "4.1.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/rollup",
+      "version": "4.70.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/semver",
+      "version": "7.8.6",
+      "license": "ISC",
+      "dev": false
+    },
+    {
+      "path": "node_modules/sharp",
+      "version": "0.35.6",
+      "license": "Apache-2.0",
+      "dev": false
+    },
+    {
+      "path": "node_modules/source-map-js",
+      "version": "1.3.0",
+      "license": "BSD-3-Clause",
+      "dev": true
+    },
+    {
+      "path": "node_modules/three",
+      "version": "0.188.0",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/tinyglobby",
+      "version": "0.2.17",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/tslib",
+      "version": "2.9.1",
+      "license": "0BSD",
+      "dev": false
+    },
+    {
+      "path": "node_modules/uniq",
+      "version": "1.0.1",
+      "license": "MIT",
+      "dev": false
+    },
+    {
+      "path": "node_modules/vite",
+      "version": "7.3.8",
+      "license": "MIT",
+      "dev": true
+    }
+  ],
+  "packageTools": [
+    {
+      "path": "node_modules/@esbuild/aix-ppc64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/android-arm",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/android-arm64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/android-x64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/darwin-arm64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/darwin-x64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/freebsd-arm64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/freebsd-x64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-arm",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-arm64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-ia32",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-loong64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-mips64el",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-ppc64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-riscv64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-s390x",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/linux-x64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/netbsd-arm64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/netbsd-x64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/openbsd-arm64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/openbsd-x64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/openharmony-arm64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/sunos-x64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/win32-arm64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/win32-ia32",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/@esbuild/win32-x64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/cannon-es",
+      "version": "0.20.0",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/esbuild",
+      "version": "0.25.12",
+      "license": "MIT",
+      "dev": true
+    },
+    {
+      "path": "node_modules/playwright",
+      "version": "1.66.1",
+      "license": "Apache-2.0",
+      "dev": true
+    },
+    {
+      "path": "node_modules/playwright-core",
+      "version": "1.66.1",
+      "license": "Apache-2.0",
+      "dev": true
+    },
+    {
+      "path": "node_modules/three",
+      "version": "0.188.0",
+      "license": "MIT",
+      "dev": true
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+Copyright 2026 Senthil Nayagam
+Local use only. No public distribution license granted here.
+Includes procedural source extracted from the Human application.
+Three.js (MIT) and optional cannon-es (MIT) are external peers.
+No motion data, learned weights, external bodies or media are included.

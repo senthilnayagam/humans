@@ -1,0 +1,140 @@
+{
+  "browser": "159.0.8154.113",
+  "cpu": "Apple M5",
+  "platform": "darwin",
+  "viewport": {
+    "width": 800,
+    "height": 520
+  },
+  "results": [
+    {
+      "id": "portrait",
+      "backend": "WebGL2",
+      "creation": 3256.2999999970198,
+      "animation": 0.07499999950329463,
+      "fps": 60.04202942077348,
+      "calls": 9,
+      "triangles": 327657,
+      "geometries": 8,
+      "textures": 8,
+      "heapMB": 36.94505023956299,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+    },
+    {
+      "id": "gait",
+      "backend": "WebGL2",
+      "creation": 1538.3999999910593,
+      "animation": 0.15499999970197678,
+      "fps": 59.97600959580419,
+      "calls": 9,
+      "triangles": 138264,
+      "geometries": 8,
+      "textures": 8,
+      "heapMB": 123.39210605621338,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+    },
+    {
+      "id": "passenger",
+      "backend": "WebGL2",
+      "creation": 1372.5,
+      "animation": 0.22166666636864343,
+      "fps": 59.97001499250375,
+      "calls": 12,
+      "triangles": 138300,
+      "geometries": 11,
+      "textures": 8,
+      "heapMB": 116.1349515914917,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+    },
+    {
+      "id": "driver",
+      "backend": "WebGL2",
+      "creation": 1375.0999999940395,
+      "animation": 0.19833333392937977,
+      "fps": 60,
+      "calls": 25,
+      "triangles": 138738,
+      "geometries": 26,
+      "textures": 7,
+      "heapMB": 128.2737340927124,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+    },
+    {
+      "id": "platform",
+      "backend": "WebGL2",
+      "creation": 1545.6000000089407,
+      "animation": 0.810000000645717,
+      "fps": 60.1142170126824,
+      "calls": 53,
+      "triangles": 95412,
+      "geometries": 49,
+      "textures": 19,
+      "heapMB": 14.841987609863281,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+    },
+    {
+      "id": "crowd",
+      "backend": "WebGL2",
+      "creation": 2340.5999999940395,
+      "animation": 0.8449999988079071,
+      "fps": 60.01200240065898,
+      "calls": 51,
+      "triangles": 200382,
+      "geometries": 25,
+      "textures": 51,
+      "heapMB": 21.0611515045166,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+    },
+    {
+      "id": "dense",
+      "backend": "WebGL2",
+      "creation": 1542.199999988079,
+      "animation": 1.333333333581686,
+      "fps": 60.006000599702304,
+      "calls": 201,
+      "triangles": 1053478,
+      "geometries": 13,
+      "textures": 201,
+      "heapMB": 41.37112998962402,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+    },
+    {
+      "id": "tracking",
+      "backend": "WebGL2",
+      "creation": 1312.2999999970198,
+      "animation": 0.2100000001490116,
+      "fps": 60,
+      "calls": 10,
+      "triangles": 139224,
+      "geometries": 9,
+      "textures": 8,
+      "heapMB": 118.86157703399658,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+    },
+    {
+      "id": "webgpu",
+      "backend": "WebGPU",
+      "creation": 1308.7000000029802,
+      "animation": 0.24333333273728688,
+      "fps": 59.93407252058459,
+      "calls": 10,
+      "triangles": 138265,
+      "geometries": 9,
+      "textures": 5,
+      "heapMB": 130.94417667388916
+    },
+    {
+      "id": "offline",
+      "backend": "WebGL2",
+      "creation": 1312.5,
+      "animation": 0.2149999996026357,
+      "fps": 59.988002399341354,
+      "calls": 9,
+      "triangles": 138264,
+      "geometries": 8,
+      "textures": 8,
+      "heapMB": 120.54860591888428,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+    }
+  ]
+}
