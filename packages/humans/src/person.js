@@ -71,6 +71,7 @@ class Person {
     this.animate(0);
   }
   followPath(points, { run = false } = {}) {
+    if (this.disposed) return this;
     const route = points.map(point);
     this.stand();
     this.route = route;
@@ -85,15 +86,18 @@ class Person {
     return this.followPath([target], { run: true });
   }
   lookAt(target) {
+    if (this.disposed) return this;
     this.target = target == null || target.isObject3D ? target : point(target);
     return this;
   }
   express(name) {
+    if (this.disposed) return this;
     if (!['neutral', 'smile', 'blink'].includes(name)) throw new RangeError('expression');
     this.expression = name;
     return this;
   }
   sit(seat) {
+    if (this.disposed) return this;
     if (seat && !seat.isObject3D && !seat.isMatrix4) throw new TypeError('seat needs Object3D or Matrix4');
     if (seat?.isObject3D) {
       for (let node = seat; node; node = node.parent)
@@ -114,6 +118,7 @@ class Person {
     return this;
   }
   stand() {
+    if (this.disposed) return this;
     const wasSeated = this.state === 'sit';
     if (this.anchor) {
       const o = this.object;
@@ -142,13 +147,32 @@ class Person {
     };
   }
   move(dt, obstacles = []) {
-    if (!this.route.length || this.runtime.ragdoll?.active) return;
-    const pos = this.object.position,
-      d = this.route[0].clone().sub(pos),
-      dist = d.length();
+    if (this.disposed || !this.route.length || this.runtime.ragdoll?.active) return;
+    const pos = this.object.position;
     const speed = this.state === 'run' ? this.motion.runSpeed : this.motion.walkSpeed;
-    const step = Math.min(dist, speed * dt);
-    d.normalize();
+    let remaining = speed * dt;
+    // Each iteration consumes a waypoint or ends this update, even on a detour.
+    let reached = 0;
+    for (const goal of this.route) {
+      const d = goal.clone().sub(pos);
+      const dist = d.length();
+      if (dist > 0) {
+        if (remaining <= 0) break;
+        const step = Math.min(dist, remaining);
+        this.steer(d.normalize(), obstacles);
+        this.object.rotation.y = Math.atan2(d.x, d.z);
+        pos.addScaledVector(d, step);
+        remaining -= step;
+        if (pos.distanceToSquared(goal) > 1e-20) break;
+        pos.copy(goal);
+      }
+      reached++;
+    }
+    if (reached === this.route.length) this.stand();
+    else if (reached) this.route.splice(0, reached);
+  }
+  steer(d, obstacles) {
+    const pos = this.object.position;
     for (const { center, radius } of obstacles) {
       const rel = center.clone().sub(pos);
       rel.y = 0;
@@ -173,12 +197,6 @@ class Person {
           break;
         }
       }
-    }
-    if (step > 0) this.object.rotation.y = Math.atan2(d.x, d.z);
-    pos.addScaledVector(d, step);
-    if (pos.distanceToSquared(this.route[0]) < 1e-6) {
-      pos.copy(this.route.shift());
-      if (!this.route.length) this.stand();
     }
   }
   animate(dt) {
@@ -262,13 +280,17 @@ class Person {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.route.length = 0;
+    this.neighbours = null;
+    this.state = 'idle';
+    this.onDispose?.();
+    this.onDispose = null;
     for (const fx of this.effects) fx.dispose();
     for (const accessory of this.accessories)
       if (this.rig.bones.includes(accessory.parent)) accessory.removeFromParent();
     this.accessories.clear();
     this.object.removeFromParent();
     this.runtime.free();
-    this.onDispose?.();
     this.target = this.anchor = this.previous = null;
   }
 }

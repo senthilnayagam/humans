@@ -91,6 +91,7 @@ export async function createCrowd(options = {}, pool) {
   if (!behaviours.includes(behaviour)) throw new RangeError('behaviour');
   const object = new Group(),
     people = [],
+    slots = new WeakMap(),
     columns = Math.ceil(Math.sqrt(count));
   const obstacles = (options.obstacles ?? []).map((o) => ({
     center: point(o.center),
@@ -109,16 +110,18 @@ export async function createCrowd(options = {}, pool) {
       return updates;
     },
     react(target, expression = 'smile') {
+      if (this.disposed) return;
       for (const p of people) p.lookAt(target).express(expression);
     },
     goTo(destination, run = false) {
+      if (this.disposed) return;
       const start = point(destination);
-      people.forEach((p, i) => p.followPath([start.clone().add(slot(i))], { run }));
+      for (const p of people) p.followPath([start.clone().add(slots.get(p))], { run });
     },
     dispose() {
       if (this.disposed) return;
       this.disposed = true;
-      for (const p of people) p.dispose();
+      for (const p of people.splice(0)) p.dispose();
       object.removeFromParent();
       this.onDispose?.();
     },
@@ -138,9 +141,15 @@ export async function createCrowd(options = {}, pool) {
       const p = await createHuman({ ...spec, seed: (seed + i) >>> 0, limits: budget }, pool);
       // Offset stride cycles so a platform does not move in lockstep.
       p.motion.phase = (p.spec.seed * 0.618033988749895) % 1;
+      slots.set(p, slot(i));
+      p.onDispose = () => {
+        if (crowd.disposed) return;
+        const index = people.indexOf(p);
+        if (index !== -1) people.splice(index, 1);
+      };
       people.push(p);
       object.add(p.object);
-      p.object.position.copy(slot(i));
+      p.object.position.copy(slots.get(p));
       if (behaviour === 'group') p.object.rotation.y = Math.atan2(-p.object.position.x, -p.object.position.z);
       if (behaviour === 'seated') p.sit(seats[i]);
       if (behaviour === 'walking') p.walkTo(slot(i).add(new Vector3(0, 0, 20)));

@@ -2,6 +2,7 @@
   "name": "@muonium/humans",
   "version": "0.1.0",
   "type": "module",
+  "private": true,
   "license": "UNLICENSED",
   "description": "Seeded procedural humans, locomotion and railway crowds for Three.js",
   "files": [

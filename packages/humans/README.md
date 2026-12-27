@@ -1,5 +1,7 @@
 # @muonium/humans
 
+**Local use only.** The [NOTICE](NOTICE) grants no public distribution license. The private npm flag guards against accidental publication. Keep tarballs and demos local.
+
 Local ESM package for Three.js r188. The application remains the authoring and high-fidelity export environment. This runtime generates its own bodies, rigs and movement without a server, motion library, photo or external mesh.
 
 ```sh
@@ -54,7 +56,7 @@ system.dispose()
 
 The standalone createCrowd has the same options. Call crowd.update or system.update once per frame. The system tracks only entities created through its factories. Dispose individual members through person.dispose or a whole crowd via crowd.dispose. System disposal also frees retained templates. The system pool bounds idle reuse of geometry, materials and textures. Actors have independent skeletons. Avoid modifying shared resources. Density is a per-crowd count ceiling. Spacing controls physical density in metres. boneUpdates limits complete rig evaluations per tick with round-robin scheduling. Movement continues between evaluations. Passing a camera caps pose frequency at 60 Hz near, 12 Hz beyond 15 m and 5 Hz beyond 35 m. Renderer matrix and skinning work can still happen every frame.
 
-Use waiting, queue, group, walking, seated, entering or leaving. Queue creates a line along −Z. Group faces the centre. Seated accepts seats keyed by member index. Walking advances 20 m. Entering and leaving accept a destination centre and preserve grid offsets. Use crowd.people for individual paths. goTo(destination, true) runs. Call react on an environmental event for collective gaze and expression. Avoidance uses a spatial grid, forward steering and separation in XZ. Give obstacles in crowd-local space and keep destinations clear. Supply waypoints around walls and doors.
+Use waiting, queue, group, walking, seated, entering or leaving. Queue creates a line along −Z. Group faces the centre. Seated accepts seats keyed by member index. Walking advances 20 m. Entering and leaving accept a destination centre and preserve grid offsets. crowd.people contains live members only. Disposing one removes it immediately and shifts array indices. Keep a direct reference for an individual path. Remaining members retain their original formation slots. Movement commands on disposed members and crowds are ignored. Walking and running carry unused travel distance through waypoints. Steering and separation are sampled per update, so use small fixed steps for repeatable avoidance. goTo(destination, true) runs. Call react on an environmental event for collective gaze and expression. Avoidance uses a spatial grid, forward steering and separation in XZ. Give obstacles in crowd-local space and keep destinations clear. Supply waypoints around walls and doors.
 
 ## Appearance and quality
 

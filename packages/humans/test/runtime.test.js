@@ -172,3 +172,50 @@ test('walkers can pass a stationary person', async () => {
   assert.equal(walker.state, 'idle');
   crowd.dispose();
 });
+
+test('walking and running spend the whole interval across corners and repeated points', async () => {
+  for (const run of [false, true]) {
+    const p = await createHuman({ ...spec, limits: { boneUpdates: 0 } });
+    const speed = run ? p.motion.runSpeed : p.motion.walkSpeed;
+    const path = [[0, 0, 0], [0.1, 0, 0], [0.1, 0, 0], [0.1, 0, 0.2], [1.1, 0, 0.2]];
+    for (const ticks of [1, 7, 60]) {
+      p.object.position.set(0, 0, 0);
+      p.followPath(path, { run });
+      for (let i = 0; i < ticks; i++) p.update(0.8 / speed / ticks);
+      assert.ok(p.object.position.distanceTo(new T.Vector3(0.6, 0, 0.2)) < 1e-10, 'ticks ' + ticks);
+      assert.equal(p.toJSON().route.length, 1);
+      p.update(0.5 / speed);
+      assert.equal(p.state, 'idle');
+      assert.deepEqual(p.object.position.toArray(), path.at(-1));
+    }
+    p.dispose();
+  }
+});
+
+test('disposing members retires their commands without moving other formation slots', async () => {
+  const crowd = await createCrowd({ count: 4, behaviour: 'queue', spacing: 1, quality: 'lightweight' });
+  const people = crowd.people;
+  const [a, b, c, d] = people;
+  crowd.goTo([0, 0, 10]);
+  b.dispose();
+  assert.deepEqual(people.map(p => p.spec.seed), [a, c, d].map(p => p.spec.seed));
+  const retired = b.toJSON();
+  assert.deepEqual(retired.route, []);
+  b.runTo([1, 0, 0]).walkTo([2, 0, 0]).sit(new T.Group()).stand();
+  crowd.goTo([2, 0, 5], true);
+  crowd.react([0, 2, 4]);
+  assert.deepEqual(b.toJSON(), retired);
+  assert.deepEqual(c.toJSON().route, [[2, 0, 3]]);
+  assert.equal(c.expression, 'smile');
+  crowd.dispose();
+  crowd.dispose();
+  assert.equal(people.length, 0);
+  crowd.goTo([3, 0, 3]);
+  crowd.react([0, 0, 0], 'blink');
+  for (const p of [a, b, c, d]) {
+    assert.equal(p.object.parent, null);
+    assert.equal(p.update(1), false);
+    assert.deepEqual(p.toJSON().route, []);
+    assert.notEqual(p.expression, 'blink');
+  }
+});
